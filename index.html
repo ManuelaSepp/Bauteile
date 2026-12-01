@@ -407,7 +407,7 @@ function render(){
   const anz=Object.keys(TEILE).length;
   if(!anz&&r!=="mehr"){M.innerHTML=`<div class="karte"><p><b>Die Datenbank ist noch leer.</b></p>
     <p>Wähle die Datei <b>inventur-daten.json</b> (die Übernahme aus deiner Excel-Liste) – oder eine <b>Sicherung</b> (Excel-Datei aus der App).</p>
-    <input type="file" accept=".json,.xlsx" onchange="importDatei(this.files[0])"></div>`;return}
+    <input type="file" onchange="importDatei(this.files[0])"></div>`;return}
   if(r==="t")return ansichtTeil(M,decodeURIComponent(a||""),a2!==undefined?decodeURIComponent(a2):undefined);
   if(r==="b")return ansichtBox(M,decodeURIComponent(a||""));
   if(r==="boxen")return ansichtBoxen(M);
@@ -795,17 +795,18 @@ function ansichtMehr(M){
    <div class="info">Letzte Sicherung: <b>${t===null?"noch nie":t===0?"heute":"vor "+t+" Tag"+(t===1?"":"en")}</b></div>
    <div class="knopfreihe" style="justify-content:flex-start">
      <button class="k prim" onclick="sicherungExcel()">⬇ Sicherung (Excel)</button>
-     <label class="k" style="cursor:pointer">⤒ Wiederherstellen<input type="file" accept=".xlsx,.json" style="display:none" onchange="wiederherstellenDatei(this.files[0]);this.value=''"></label>
+     <label class="k" style="cursor:pointer">⤒ Wiederherstellen<input type="file" style="display:none" onchange="wiederherstellenDatei(this.files[0]);this.value=''"></label>
    </div></div>
    <div class="karte"><div class="titel">⇄ Neue Teile übertragen</div>
    <p class="info">Teile an einem Gerät (z. B. am PC) neu angelegt? Hier exportieren, Datei per Mail schicken und am anderen Gerät (Lager-Handy) übernehmen. Beim Übernehmen kommen <b>nur neue Teile</b> dazu – vorhandene bleiben unverändert.</p>
    <div class="knopfreihe" style="justify-content:flex-start">
      <button class="k" ${neue?"":"disabled"} onclick="uebertragungExport()">⬇ ${neue} neue${neue===1?"s":""} Teil${neue===1?"":"e"} exportieren</button>
-     <label class="k" style="cursor:pointer">⤒ Teile übernehmen<input type="file" accept=".xlsx" style="display:none" onchange="uebernehmenDatei(this.files[0]);this.value=''"></label>
+     <label class="k" style="cursor:pointer">⤒ Teile übernehmen<input type="file" style="display:none" onchange="uebernehmenDatei(this.files[0]);this.value=''"></label>
    </div>
    <div class="info">„Neu“ = angelegt seit dem letzten Export${ue?" ("+new Date(ue).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})+")":""}.</div></div>
    <div class="karte"><div class="titel">📄 Liste für Excel</div>
    <div class="knopfreihe" style="justify-content:flex-start"><button class="k" onclick="exportCsv()">⬇ CSV für Excel</button></div></div>
+   <div class="karte"><b>App-Version</b><p class="info">Version 8 · 01.12.2026</p></div>
    <div class="karte"><b>${DEMO?"Lokal-Modus":"Konto"}</b><p class="info">${DEMO?"Alle Daten liegen nur in diesem Browser auf diesem Gerät.":esc(USER?.email||"")}</p>
    ${DEMO?`<button class="k rot" onclick="allesLoeschenFragen()">Alle Daten auf diesem Gerät löschen</button>`:`<button class="k" onclick="firebase.auth().signOut()">Abmelden</button>`}</div>`;
 }
@@ -908,15 +909,52 @@ window.importDatei=async function(f){
 };
 
 // ================= Scanner =================
-let scanner=null;
+let scanner=null,scanStream=null,scanLoop=null,scanTrack=null,scanCap={},scanZ=1,scanLicht_=false;
 window.scanStart=async function(){
-  if(typeof Html5Qrcode==="undefined")return toast("Scanner nicht geladen – Internetverbindung prüfen.");
   $("#scanbox").style.display="flex";
-  scanner=new Html5Qrcode("scanner");
-  try{await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},txt=>{scanStop();codeOeffnen(txt)})}
-  catch(e){scanStop();toast("Kamera nicht verfügbar: "+e)}
+  // 1. Wahl: eingebauter QR-Leser von Chrome (Android) – so gut wie die Handykamera
+  if("BarcodeDetector" in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes("qr_code"))return nativScan()}catch(e){}}
+  altScan();
 };
-window.scanStop=function(){$("#scanbox").style.display="none";if(scanner){scanner.stop().catch(()=>{}).finally(()=>{try{scanner.clear()}catch(e){}scanner=null})}};
+async function nativScan(){
+  const box=$("#scanner");
+  box.innerHTML=`<div style="position:relative"><video id="scanvid" playsinline muted style="width:100%;display:block"></video>
+    <div style="position:absolute;left:20%;top:20%;width:60%;height:60%;border:3px solid #fff8;border-radius:12px;pointer-events:none"></div></div>
+    <div id="scanctl" class="knopfreihe"></div>
+    <div style="color:#fff;text-align:center;font-size:14px;padding:4px">Code in den Rahmen halten · ca. 10–15 cm Abstand</div>`;
+  try{scanStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){scanStop();return toast("Kamera nicht verfügbar: "+e.message)}
+  const v=$("#scanvid");v.srcObject=scanStream;try{await v.play()}catch(e){}
+  scanTrack=scanStream.getVideoTracks()[0];scanCap=scanTrack.getCapabilities?scanTrack.getCapabilities():{};
+  try{if((scanCap.focusMode||[]).includes("continuous"))await scanTrack.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+  let ctl="";
+  if(scanCap.zoom)ctl+=`<button class="k" onclick="scanZoom()">🔍 Zoom <span id="zst"></span></button>`;
+  if(scanCap.torch)ctl+=`<button class="k" onclick="scanLicht()">💡 Licht</button>`;
+  $("#scanctl").innerHTML=ctl;
+  if(scanCap.zoom){scanZ=Math.min(2,scanCap.zoom.max||1);scanZoomSet(scanZ)}
+  const det=new BarcodeDetector({formats:["qr_code"]});
+  const tick=async()=>{if(!scanStream)return;
+    try{if(v.readyState>=2){const r=await det.detect(v);if(r.length&&r[0].rawValue){const t=r[0].rawValue;if(navigator.vibrate)navigator.vibrate(80);scanStop();codeOeffnen(t);return}}}catch(e){}
+    scanLoop=setTimeout(tick,100)};
+  tick();
+}
+async function scanZoomSet(z){try{await scanTrack.applyConstraints({advanced:[{zoom:z}]});scanZ=z;const e=$("#zst");if(e)e.textContent=(Math.round(z*10)/10+"×").replace(".",",")}catch(e){}}
+window.scanZoom=()=>{const mx=scanCap.zoom?.max||1;const stufen=[1,1.5,2,3].filter(x=>x<=mx);const i=stufen.indexOf(scanZ);scanZoomSet(stufen[(i+1)%stufen.length]||1)};
+window.scanLicht=async()=>{scanLicht_=!scanLicht_;try{await scanTrack.applyConstraints({advanced:[{torch:scanLicht_}]})}catch(e){}};
+async function altScan(){ // Ersatz für Geräte ohne eingebauten QR-Leser (z. B. iPhone)
+  if(typeof Html5Qrcode==="undefined"){scanStop();return toast("Scanner nicht geladen – Internetverbindung prüfen.")}
+  $("#scanner").innerHTML="";scanner=new Html5Qrcode("scanner");
+  try{await scanner.start({facingMode:"environment"},{fps:15,qrbox:(w,h)=>{const m=Math.floor(Math.min(w,h)*0.7);return {width:m,height:m}},
+      experimentalFeatures:{useBarCodeDetectorIfSupported:true},videoConstraints:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}},
+    txt=>{scanStop();codeOeffnen(txt)})}
+  catch(e){scanStop();toast("Kamera nicht verfügbar: "+e)}
+}
+window.scanStop=function(){
+  $("#scanbox").style.display="none";clearTimeout(scanLoop);scanLicht_=false;
+  if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}
+  if(scanner){scanner.stop().catch(()=>{}).finally(()=>{try{scanner.clear()}catch(e){}scanner=null})}
+  $("#scanner").innerHTML="";
+};
 function codeOeffnen(txt){
   try{const u=new URL(txt);const t=u.searchParams.get("t"),b=u.searchParams.get("b");
     if(t)return go("#/t/"+encodeURIComponent(t)+(b?"/"+encodeURIComponent(b):""));if(b)return go("#/b/"+encodeURIComponent(b))}catch(e){}

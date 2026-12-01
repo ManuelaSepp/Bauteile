@@ -1,5 +1,5 @@
 // Offline-Betrieb: App-Dateien und Bibliotheken zwischenspeichern
-const VERSION = "inventur-v5";
+const VERSION = "inventur-v8";
 const APP = ["./", "index.html", "config.js", "xlsx-mini.js", "manifest.json", "icon-192.png", "icon-512.png"];
 const FREMD = ["cdn.jsdelivr.net", "unpkg.com", "www.gstatic.com"];
 
@@ -18,7 +18,7 @@ self.addEventListener("fetch", e => {
   if (!eigen && !lib) return; // z. B. Datenbank-Anfragen nie zwischenspeichern
   // Erst Netz (damit Updates ankommen), bei Offline aus dem Zwischenspeicher
   e.respondWith(
-    fetch(r).then(res => {
+    fetch(eigen ? new Request(r, { cache: "no-cache" }) : r).then(res => {
       if (res && (res.ok || res.type === "opaque")) { const k = res.clone(); caches.open(VERSION).then(c => c.put(r, k)); }
       return res;
     }).catch(() => caches.match(r, { ignoreSearch: eigen }).then(m => m || (eigen ? caches.match("index.html") : undefined)))
