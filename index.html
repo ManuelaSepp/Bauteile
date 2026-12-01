@@ -806,7 +806,7 @@ function ansichtMehr(M){
    <div class="info">„Neu“ = angelegt seit dem letzten Export${ue?" ("+new Date(ue).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})+")":""}.</div></div>
    <div class="karte"><div class="titel">📄 Liste für Excel</div>
    <div class="knopfreihe" style="justify-content:flex-start"><button class="k" onclick="exportCsv()">⬇ CSV für Excel</button></div></div>
-   <div class="karte"><b>App-Version</b><p class="info">Version 9 · 01.12.2026</p></div>
+   <div class="karte"><b>App-Version</b><p class="info">Version 10 · 01.12.2026</p></div>
    <div class="karte"><b>${DEMO?"Lokal-Modus":"Konto"}</b><p class="info">${DEMO?"Alle Daten liegen nur in diesem Browser auf diesem Gerät.":esc(USER?.email||"")}</p>
    ${DEMO?`<button class="k rot" onclick="allesLoeschenFragen()">Alle Daten auf diesem Gerät löschen</button>`:`<button class="k" onclick="firebase.auth().signOut()">Abmelden</button>`}</div>`;
 }
@@ -921,7 +921,8 @@ async function nativScan(){
   box.innerHTML=`<div style="position:relative"><video id="scanvid" playsinline muted style="width:100%;display:block"></video>
     <div style="position:absolute;left:20%;top:20%;width:60%;height:60%;border:3px solid #fff8;border-radius:12px;pointer-events:none"></div></div>
     <div id="scanctl" class="knopfreihe"></div>
-    <div style="color:#fff;text-align:center;font-size:14px;padding:4px">Code in den Rahmen halten · ca. 10–15 cm Abstand</div>`;
+    <div style="color:#fff;text-align:center;font-size:14px;padding:4px">Code in den Rahmen halten · ca. 10–15 cm Abstand</div>
+    <div id="scaninfo" style="color:#bbb;text-align:center;font-size:12px;padding:2px"></div>`;
   try{scanStream=await kameraOeffnen()}catch(e){scanStop();return toast("Kamera nicht verfügbar: "+e.message)}
   const v=$("#scanvid");v.srcObject=scanStream;try{await v.play()}catch(e){}
   scanTrack=scanStream.getVideoTracks()[0];scanCap=scanTrack.getCapabilities?scanTrack.getCapabilities():{};
@@ -930,14 +931,37 @@ async function nativScan(){
   if(scanCap.zoom)ctl+=`<button class="k" onclick="scanZoom()">🔍 Zoom <span id="zst"></span></button>`;
   if(scanCap.torch)ctl+=`<button class="k" onclick="scanLicht()">💡 Licht</button>`;
   if(KAMERAS.length>1)ctl+=`<button class="k" onclick="kameraWechseln()">🔄 Kamera ${KAMERAS.indexOf(KAMERA_ID)+1}/${KAMERAS.length}</button>`;
+  ctl+=`<button class="k" onclick="scanFoto()">📷 Foto</button>`;
   $("#scanctl").innerHTML=ctl;
   if(scanCap.zoom){scanZ=Math.min(2,scanCap.zoom.max||1);scanZoomSet(scanZ)}
-  const det=new BarcodeDetector({formats:["qr_code"]});
+  let det;try{det=new BarcodeDetector({formats:["qr_code"]})}catch(e){return altScan()}
+  // Bildausschnitt in voller Auflösung: der Code wird für den Leser größer
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  let n=0,fehler=0,letzterFehler="";const info=$("#scaninfo");
   const tick=async()=>{if(!scanStream)return;
-    try{if(v.readyState>=2){const r=await det.detect(v);if(r.length&&r[0].rawValue){const t=r[0].rawValue;if(navigator.vibrate)navigator.vibrate(80);scanStop();codeOeffnen(t);return}}}catch(e){}
-    scanLoop=setTimeout(tick,100)};
+    try{if(v.readyState>=2&&v.videoWidth){n++;
+      let quelle=v;
+      if(n%2===0){const w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*0.6),ch=Math.round(h*0.6);
+        cv.width=cw;cv.height=ch;cx.drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);quelle=cv}
+      const r=await det.detect(quelle);
+      if(r.length&&r[0].rawValue){const t=r[0].rawValue;if(navigator.vibrate)navigator.vibrate(80);scanStop();codeOeffnen(t);return}
+      if(info)info.textContent=`Bild ${v.videoWidth}×${v.videoHeight} · ${n} Versuche`+(fehler?` · Fehler: ${letzterFehler}`:"")}}
+    catch(e){fehler++;letzterFehler=(e&&e.message)||String(e);
+      if(fehler>=15){clearTimeout(scanLoop);if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}
+        toast("Eingebauter Leser streikt – nehme Ersatz-Leser");return altScan()}}
+    scanLoop=setTimeout(tick,120)};
   tick();
 }
+// Notlösung: richtiges Foto mit der Handykamera (scharf, volle Auflösung) und daraus lesen
+window.scanFoto=function(){
+  const i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;
+    let txt=null;
+    try{if("BarcodeDetector" in window){const bm=await createImageBitmap(f);const r=await new BarcodeDetector({formats:["qr_code"]}).detect(bm);if(r.length)txt=r[0].rawValue}}catch(e){}
+    if(!txt&&typeof Html5Qrcode!=="undefined"){try{const d=document.createElement("div");d.id="scanfoto";d.style.display="none";document.body.appendChild(d);
+      const h=new Html5Qrcode("scanfoto");txt=await h.scanFile(f,false);d.remove()}catch(e){}}
+    if(txt){scanStop();codeOeffnen(txt)}else toast("Kein QR-Code auf dem Foto gefunden – etwas näher ran und scharf stellen.")};
+  i.click()};
 // Rückkameras: auf Samsung wählt Chrome oft die Weitwinkel-Kamera (ohne Autofokus) – daher Hauptkamera suchen
 let KAMERAS=[],KAMERA_ID=null;
 const vc=id=>({audio:false,video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080}}});
@@ -969,8 +993,9 @@ window.scanLicht=async()=>{scanLicht_=!scanLicht_;try{await scanTrack.applyConst
 async function altScan(){ // Ersatz für Geräte ohne eingebauten QR-Leser (z. B. iPhone)
   if(typeof Html5Qrcode==="undefined"){scanStop();return toast("Scanner nicht geladen – Internetverbindung prüfen.")}
   $("#scanner").innerHTML="";scanner=new Html5Qrcode("scanner");
-  try{await scanner.start({facingMode:"environment"},{fps:15,qrbox:(w,h)=>{const m=Math.floor(Math.min(w,h)*0.7);return {width:m,height:m}},
-      experimentalFeatures:{useBarCodeDetectorIfSupported:true},videoConstraints:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}},
+  const kam=KAMERA_ID?{deviceId:{exact:KAMERA_ID}}:{facingMode:"environment"};
+  try{await scanner.start(KAMERA_ID||{facingMode:"environment"},{fps:15,qrbox:(w,h)=>{const m=Math.floor(Math.min(w,h)*0.7);return {width:m,height:m}},
+      experimentalFeatures:{useBarCodeDetectorIfSupported:false},videoConstraints:{...kam,width:{ideal:1920},height:{ideal:1080}}},
     txt=>{scanStop();codeOeffnen(txt)})}
   catch(e){scanStop();toast("Kamera nicht verfügbar: "+e)}
 }
