@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<title>Inventur</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--blau:#1f4e79;--hell:#eef3f8;--rand:#d5dde6;--rot:#b3261e;--gruen:#1b6e3a;--text:#1d232a;--grau:#5f6b78}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Carlito,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:#f6f8fa;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--blau);color:#fff;padding:8px 10px;display:flex;gap:8px;align-items:center}
+header h1{font-size:19px;margin:0 6px 0 0;cursor:pointer;white-space:nowrap}
+header input{flex:1;min-width:0;font-size:17px;padding:9px 10px;border:0;border-radius:8px}
+header button{background:#fff2;color:#fff;border:1px solid #fff5;border-radius:8px;padding:8px 10px;font-size:16px;cursor:pointer;white-space:nowrap}
+nav{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--rand);overflow-x:auto}
+nav a{padding:6px 12px;border-radius:16px;background:var(--hell);color:var(--blau);text-decoration:none;white-space:nowrap;font-size:15px}
+nav a.akt{background:var(--blau);color:#fff}
+main{max-width:900px;margin:0 auto;padding:12px}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:10px;padding:12px;margin-bottom:12px}
+.zeile{display:flex;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid #edf0f3;cursor:pointer}
+.zeile:hover{background:var(--hell)}
+.zeile .nr{font-weight:700}
+.zeile .bes{color:var(--grau);font-size:14px}
+.zeile .links{flex:1;min-width:0}
+.zeile .links div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menge{font-weight:700;font-size:18px;min-width:64px;text-align:right}
+.chip{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--hell);color:var(--blau);font-size:14px;margin:2px 4px 2px 0;text-decoration:none;cursor:pointer}
+.warn{background:#fff4e0;color:#8a5300}
+.gross{font-size:52px;font-weight:700;text-align:center;margin:6px 0}
+.knopfreihe{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+button.k,label.k{display:inline-block;font-size:17px;padding:11px 16px;border-radius:9px;border:1px solid var(--rand);background:#fff;cursor:pointer;color:inherit;font-family:inherit;line-height:normal}
+button.k.prim{background:var(--blau);color:#fff;border-color:var(--blau)}
+button.k.rot{background:var(--rot);color:#fff;border-color:var(--rot)}
+button.k.gruen{background:var(--gruen);color:#fff;border-color:var(--gruen)}
+button.k:disabled{opacity:.5}
+input.zahl{font-size:26px;width:140px;text-align:center;padding:8px;border:2px solid var(--rand);border-radius:9px}
+label.f{display:block;margin:8px 0 2px;color:var(--grau);font-size:14px}
+input.f,textarea.f,select.f{width:100%;font-size:16px;padding:8px;border:1px solid var(--rand);border-radius:7px;font-family:inherit}
+.raster{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:560px){.raster{grid-template-columns:1fr}.gross{font-size:44px}}
+.info{color:var(--grau);font-size:14px}
+.titel{font-size:22px;font-weight:700;margin:0 0 4px;word-break:break-all}
+.hinweis{background:#fff4e0;border:1px solid #f0d29a;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
+.boxkachel{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.boxkachel div{background:#fff;border:1px solid var(--rand);border-radius:9px;padding:9px;cursor:pointer}
+.boxkachel b{display:block;font-size:17px}
+.boxkachel span{color:var(--grau);font-size:13px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:9px;display:none;z-index:20;font-size:16px}
+#scanbox{position:fixed;inset:0;background:#000d;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;padding:14px}
+#scanner{width:min(92vw,460px);background:#000}
+table.log{width:100%;border-collapse:collapse;font-size:14px}
+table.log td,table.log th{border-bottom:1px solid #edf0f3;padding:6px 4px;text-align:left}
+.demo{background:#fff4e0;color:#8a5300;text-align:center;padding:5px;font-size:14px}
+.abschnitt{font-weight:700;color:var(--blau);margin:16px 0 4px;font-size:15px;text-transform:uppercase;letter-spacing:.04em}
+.abschnitt:first-of-type{margin-top:4px}
+input.f:focus,textarea.f:focus,select.f:focus{outline:2px solid var(--blau);border-color:var(--blau)}
+.boxwahl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;padding:6px;border:1px solid var(--rand);border-radius:7px;background:#fff}
+.boxwahl .chip{font-size:15px;padding:5px 10px}
+.boxwahl .chip b{margin-left:6px;cursor:pointer;color:var(--rot)}
+.boxwahl input{flex:1;min-width:160px;border:0;font-size:16px;padding:6px;outline:none}
+.leiste{position:sticky;bottom:0;background:#fffe;border-top:1px solid var(--rand);margin:12px -12px -12px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:0 0 10px 10px}
+.vorschauStreifen{transform-origin:left top;margin:6px 0 2px}
+.vorschauStreifen .strip{position:relative;background:#fff;box-shadow:0 1px 4px #0002}
+.filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.filter select{font-size:15px;padding:6px;border:1px solid var(--rand);border-radius:7px;background:#fff;max-width:100%}
+.chip.aktiv{background:var(--blau);color:#fff}
+mark{background:#ffe58a;padding:0 1px;border-radius:2px}
+/* ---------- Druck: Etiketten 100 x 150 mm ---------- */
+#druck{display:none}
+.blatt{width:100mm;height:150mm;position:relative;overflow:hidden;background:#fff;page-break-after:always;break-after:page;font-family:Calibri,Carlito,Arial,sans-serif;color:#000}
+.vorschau .blatt{box-shadow:0 1px 6px #0003;margin:0 auto 14px;border-radius:3mm}
+.boxlab{position:absolute;left:0;width:100mm;height:75mm}
+.boxlab .bn{position:absolute;left:4mm;top:17mm;width:47mm;height:16mm;font-weight:700;font-size:34pt;line-height:1.25;white-space:nowrap;overflow:hidden}
+.boxlab .bt{position:absolute;left:4mm;top:35mm;width:47mm;height:24mm;font-weight:700;font-size:22pt;line-height:1.1;overflow:hidden}
+.boxlab .q{position:absolute;left:52mm;top:19.5mm;width:36mm;height:36mm}
+.schnitt{position:absolute;left:0;width:100mm;border-top:.3mm dashed #999}
+.strip{position:absolute;left:0;width:100mm;height:12.5mm}
+.strip .q{position:absolute;left:2mm;top:.75mm;width:11mm;height:11mm}
+.strip .rahmen{position:absolute;left:14.5mm;top:1mm;width:73.5mm;height:10.5mm;border:.18mm solid #000;display:flex}
+.strip .z{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;overflow:hidden;line-height:1.08;padding:0 .8mm}
+.strip .z1{width:25.5mm;font-size:8.5pt;white-space:nowrap}
+.strip .z2{width:33mm;font-size:7pt;border-left:.18mm solid #000;border-right:.18mm solid #000}
+.strip .z3{flex:1;font-size:7.5pt;font-weight:400}
+.q svg{width:100%;height:100%;display:block}
+.strip .zpfeil{position:absolute;left:2mm;top:0;width:11mm;height:12.5mm;display:flex;align-items:center;justify-content:center;font-size:7pt;color:#666}
+.strip .rahmen.zus .zp{width:44mm;font-size:8pt;justify-content:flex-start;padding-left:2mm;border-right:.18mm solid #000;white-space:nowrap}
+.strip .rahmen.zus .zm{flex:1;font-size:8.5pt}
+.rohrlab{position:absolute;width:44mm;height:75mm;overflow:hidden}
+.rohrlab .q{position:absolute;left:8mm;top:5mm;width:28mm;height:28mm}
+.rohrlab .bn{position:absolute;left:2mm;top:36mm;width:40mm;height:12mm;text-align:center;font-weight:700;font-size:20pt;white-space:nowrap;overflow:hidden;line-height:1.2}
+.rohrlab .bt{position:absolute;left:2mm;top:50mm;width:40mm;height:21mm;text-align:center;font-weight:700;font-size:12pt;line-height:1.1;overflow:hidden}
+.schnittv{position:absolute;top:0;height:150mm;border-left:.3mm dashed #999}
+@page{size:100mm 150mm;margin:0}
+@media print{
+  body{background:#fff}
+  header,nav,main,#toast,.demo,.nichtdrucken{display:none!important}
+  #druck{display:block!important}
+  .vorschau .blatt{box-shadow:none;margin:0;border-radius:0}
+}
+</style>
+</head>
+<body>
+<div id="demo" class="demo" style="display:none"></div>
+<header>
+  <h1 onclick="go('#/')">📦 Inventur</h1>
+  <input id="suche" type="search" placeholder="Suchen: Nummer, Beschreibung, Box …" autocomplete="off">
+  <button onclick="scanStart()" title="QR-Code scannen">📷</button>
+</header>
+<nav id="nav">
+  <a href="#/" data-r="">Suche</a>
+  <a href="#/boxen" data-r="boxen">Boxen</a>
+  <a href="#/labor" data-r="labor">🔬 Labor</a>
+  <a href="#/produkte" data-r="produkte">Produkte</a>
+  <a href="#/neu" data-r="neu">+ Neues Teil</a>
+  <a href="#/druck" data-r="druck">🖨 Drucken <span id="dzahl"></span></a>
+  <a href="#/pruefen" data-r="pruefen">Prüfen</a>
+  <a href="#/verlauf" data-r="verlauf">Verlauf</a>
+  <a href="#/mehr" data-r="mehr">Mehr</a>
+</nav>
+<main id="main"><div class="karte">Lade …</div></main>
+<div id="druck" class="vorschau"></div>
+<div id="toast"></div>
+<div id="scanbox"><div id="scanner"></div><button class="k" style="margin-top:14px" onclick="scanStop()">Abbrechen</button></div>
+
+<script src="config.js"></script>
+<script src="xlsx-mini.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+// ================= Hilfen =================
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n==null?"?":Number(n).toLocaleString("de-DE");
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3500)}
+function go(h){if(location.hash===h)render();else location.hash=h}
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ================= Daten =================
+// Bestand je Box: t.bestand = {boxId: Anzahl}; t.menge = Summe
+function bestandVon(t){
+  if(t.bestand&&typeof t.bestand==="object"&&Object.keys(t.bestand).length)return {...t.bestand};
+  const bx=(t.boxen&&t.boxen.length)?t.boxen:[""];const o={};bx.forEach((b,i)=>o[b]=i===0?(t.menge??null):0);return o;
+}
+function summe(b){const v=Object.values(b).filter(x=>x!=null);return v.length?v.reduce((a,c)=>a+c,0):null}
+function buchung(t,box,wert,setzen){
+  const b=bestandVon(t);if(!(box in b))b[box]=0;
+  const alt=b[box];const neu=setzen?wert:(alt??0)+wert;b[box]=neu;
+  return {bestand:b,menge:summe(b),alt,neu,altGes:t.menge,neuGes:summe(b)};
+}
+const LABOR="LABOR";
+const LABORBOX={id:LABOR,label:"Labor",name:"Prototypen / beim Chef"};
+// Labor-Eintrag entfernen, wenn dort nichts mehr liegt
+function laborAufraeumen(bestand,boxen){if(bestand[LABOR]===0){delete bestand[LABOR];const i=boxen.indexOf(LABOR);if(i>=0)boxen.splice(i,1)}}
+const KAT_REGELN=[["Mikrocontroller", "mikro ?controller|microcontroller|mikroprozessor|ic mcu"], ["Speicher", "speicher|eeprom|flash|dram|sram|ic eeprom"], ["Relais", "relais|relay|\\bssr\\b"], ["Optokoppler/Isolator", "optokoppler|optoisol|digitale isolator|isolatoren|gatetreiber|dgtl isol"], ["DC/DC- und AC/DC-Wandler", "ac/dc|dc/dc[- ]wandler|dc dc conv|converter|netzfilter|netzeingang"], ["Übertrager/Transformator", "pulswandler|transformer|transformator|schaltwandler, schalttrans|xfrmr"], ["Spannungsregler/Versorgung", "spannungsregler|spannunsregler|ldo|reg buck|reg linear|supervisor|spannungsreferenz|poe.?controller|batterie|akkulade|leistungsverteil|lasttreiber|pwr switch|regler für"], ["Schnittstelle/Transceiver", "rf txrx|txrx|wifi|wlan|bluetooth|rf ant|homeplug|transceiver|treiber, empf|puffer|übersetzer|pegelwandler|codec|rfid|hf-|hf transceiver|faseroptik|usb to|controller"], ["Logik/Analog-IC", "analoge schalter|multiplexer|signalumschalter|gatter|logik|operationsverst|pufferverst|dac|adc|spezielle ic|mischtechnik|energiemessung|überspannungsschutz-ic|led-treiber"], ["Sensor", "sensor|fotodetektor|fototransistor|empfänger|bildsensor|stromsensor"], ["Widerstandsnetzwerk", "widerstandsnetzwerk|res array"], ["Widerstand", "widerstand|res smd|res thick|res \\d"], ["Elko/Tantal", "tantal|elektrolyt|aluminium|alu-|polymer|cap alum"], ["Folien-/Sonderkondensator", "folien|film|hochspannungs-scheiben|motorstart|durchführungskond"], ["Keramik-Kondensator", "keramik|cap cer|kondensator"], ["Ferrit", "ferrit"], ["Drossel/Spule", "drossel|fixed ind|inductor|induktiv"], ["Varistor/Überspannungsschutz", "varistor|gasentladung|gdt"], ["TVS-Diode", "tvs"], ["Zenerdiode", "zener"], ["LED-Zubehör", "abstandshalter.*led|abstandhalter|hohllichtleiter|led holder"], ["LED", "\\bled\\b|led-|led |ermitter|emitter"], ["Diode", "diode|gleichrichter|schaltdiode"], ["MOSFET/FET", "mosfet|fets|igbt"], ["Transistor", "bipolar|transistor|thyristor|triac"], ["Quarz/Oszillator", "quarz|oszillator|crystal"], ["Sicherung", "sicherung|fuse|temperaturbegrenzer"], ["Taster/Schalter", "tastschalter|endschalter|schalterkappe|switch"], ["Steckverbinder", "steck|buchse|stecker|header|conn|usb|rj45|klinke|randverbinder|draht-zu-board|anschlussbl|klemm|sockel|shunts|mini din|batteriehalter|antenne"], ["Mechanik/Zubehör", "blende|kühlkörper|gehäuse|abstandshalter|summer|alarm"], ["Leiterplatte/Baugruppe", "leiterplatte|platine|erweiterungsboard|server"]];
+const KATEGORIEN=KAT_REGELN.map(r=>r[0]).concat(["Sonstiges"]);
+const PRODUKTE_STD=[["PoE","PoE-Aufsatz"],["MS4","LAN Control MS4"],["MS16","MS-16 (Multistream)"],["LAN","LAN-Geräte allgemein"]];
+function produktListe(){const m=new Map(PRODUKTE_STD);for(const t of Object.values(TEILE))for(const k of t.produkte||[])if(!m.has(k))m.set(k,k);for(const k of LS.get("inv_produkte",[]))if(!m.has(k))m.set(k,k);return [...m]}
+const produktName=k=>new Map(produktListe()).get(k)||k;
+function katVorschlag(text){const t=(text||"").toLowerCase();if(!t.trim())return "";for(const [n,r] of KAT_REGELN)if(new RegExp(r,"i").test(t))return n;return ""}
+function bauVorschlag(text){const T=(text||"").toUpperCase();
+  const m=T.match(/(?:^|[^\d])(0201|0402|0603|0805|1206|1210|1812|2010|2512|2220|0207)(?!\d)/);if(m)return m[1];
+  const g=T.match(/(\d{0,2}-?(?:SOIC|SSOP|TSSOP|MSOP|VQFN|HVQFN|QFN|DFN|WSON|SON|LFCSP|LQFP|TQFP|QFP|FBGA|BGA|SIP)(?:-\d+)?|SOT-?\d+(?:-\d+)?|SC-?70(?:-\d+)?|D2PAK|DPAK|TO-?\d+[A-Z]*|DO-?\d+[A-Z]*|SOD-?\d+[A-Z]*|SDIP|SM8)/);return g?g[1]:""}
+const BOXREGEL={"Widerstand":{"0402":"L26","0603":"L25","0805":"L16","1206":"L14","_":"L34"},"Widerstandsnetzwerk":{"_":"L14"},
+ "Keramik-Kondensator":{"0201":"L20","0402":"L20","0603":"L12","0805":"L22","1206":"L33","_":"L35"},"Elko/Tantal":{"_":"L40"},"Folien-/Sonderkondensator":{"_":"L41"},
+ "Ferrit":{"_":"L11"},"Drossel/Spule":{"_":"L21"},"Varistor/Überspannungsschutz":{"_":"L32"},"TVS-Diode":{"_":"L18"},"Zenerdiode":{"_":"L17"},"Diode":{"_":"L17"},
+ "LED":{"_":"L42"},"LED-Zubehör":{"_":"L27"},"MOSFET/FET":{"_":"L28"},"Transistor":{"_":"L28"},"Quarz/Oszillator":{"_":"L31"},"Optokoppler/Isolator":{"_":"L36"},
+ "Sicherung":{"_":"L39"},"Taster/Schalter":{"_":"L39"},"Sensor":{"_":"L39"},"Relais":{"_":"L3"},"Steckverbinder":{"_":"L43"},
+ "DC/DC- und AC/DC-Wandler":{"_":"L51"},"Übertrager/Transformator":{"_":"L51"},"Mikrocontroller":{"_":"L47"},
+ "Mechanik/Zubehör":{"_":"SONST"},"Leiterplatte/Baugruppe":{"_":"SONST"},"Sonstiges":{"_":"SONST"}};
+function boxVorschlag(kat,bau,text){
+  const t=(text||"").toLowerCase();
+  if(/wifi|wlan|bluetooth|\bble\b|txrx mod|rf ant|homeplug|zigbee/.test(t)&&BOXEN.L30)return "L30";
+  if(kat&&bau){const c={};for(const x of Object.values(TEILE))if(x.kategorie===kat&&bauVorschlag((x.baugroesse||"")+" "+(x.kurz||""))===bau)
+      for(const b of x.boxen||[])if(/^L\d/.test(b))c[b]=(c[b]||0)+1;
+    const best=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(best&&best[1]>=2)return best[0]}
+  let z=BOXREGEL[kat]?.[bau]||BOXREGEL[kat]?._;
+  if(!z&&kat){const B=(bau||"").toUpperCase();z=/QFP/.test(B)?"L44":/QFN|DFN|SON|BGA|LGA|LFCSP/.test(B)?"L53":/SOT|SC-?70|SM8|DPAK|TO-?2/.test(B)?"L52":"L37"}
+  return z&&BOXEN[z]?z:"";
+}
+let TEILE={}, BOXEN={}, VERLAUF=[], USER=null, BEREIT=false;
+const DEMO=!(window.FIREBASE_CONFIG&&FIREBASE_CONFIG.apiKey);
+let store;
+
+const demoStore={ // Lokal-Modus: alle Daten im Browser dieses Geräts
+  init(){
+    let d=LS.get("inv_lokal",null)||LS.get("inv_demo",null);
+    if(!d){d={teile:{},boxen:{},verlauf:[]};}
+    this.d=d;TEILE=d.teile;BOXEN=d.boxen;VERLAUF=d.verlauf;USER={email:"lokal"};BEREIT=true;
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+    if(LS.get("inv_demo",null)&&!LS.get("inv_lokal",null)){this.save();localStorage.removeItem("inv_demo")}
+    banner();render();
+  },
+  save(){
+    try{localStorage.setItem("inv_lokal",JSON.stringify(this.d))}catch(e){toast("⚠ Speichern fehlgeschlagen – bitte sofort eine Sicherung machen! ("+e.name+")")}
+  },
+  async teilAendern(id,felder){Object.assign(TEILE[id],felder);this.save()},
+  async importieren(D){for(const p of D.parts)TEILE[p.id]=p;for(const b of D.boxes)BOXEN[b.id]=b;this.save();render()},
+  async wiederherstellen(D){ // ersetzt ALLES
+    this.d.teile=TEILE={};this.d.boxen=BOXEN={};
+    for(const p of D.parts)TEILE[p.id]=p;for(const b of D.boxes)BOXEN[b.id]=b;
+    this.d.teile=TEILE;this.d.boxen=BOXEN;this.d.verlauf=VERLAUF=D.verlauf||[];this.save();render()},
+  async uebernehmen(D){ // nur Neues hinzufügen
+    let neu=0,umnummeriert=0,gleich=0;
+    for(const b of D.boxes)if(!BOXEN[b.id])BOXEN[b.id]=b;
+    for(const p of D.parts){
+      const vorh=TEILE[p.id];
+      if(vorh&&norm(vorh.nr)===norm(p.nr)){gleich++;continue}
+      if(Object.values(TEILE).some(t=>norm(t.nr)===norm(p.nr)&&(t.angelegt||0)===(p.angelegt||0))){gleich++;continue}
+      let id=p.id;if(vorh){id=String(Math.max(0,...Object.keys(TEILE).map(Number).filter(n=>!isNaN(n)))+1);umnummeriert++}
+      TEILE[id]={...p,id};neu++;
+      VERLAUF.unshift({zeit:Date.now(),teil:id,nr:p.nr,alt:null,neu:p.menge,text:"übernommen von anderem Gerät",wer:"lokal"});
+    }
+    this.save();render();return {neu,umnummeriert,gleich};
+  },
+  async allesLoeschen(){localStorage.removeItem("inv_lokal");LS.set("inv_sicherung",0);location.reload()},
+  async mengeAendern(id,box,wert,setzen,text){
+    const t=TEILE[id];const r=buchung(t,box,wert,setzen);
+    t.bestand=r.bestand;t.menge=r.menge;if(setzen&&!Object.values(r.bestand).some(v=>v==null))t.ca=false;
+    VERLAUF.unshift({zeit:Date.now(),teil:id,nr:t.nr,box,alt:r.alt,neu:r.neu,ges:r.neuGes,text,wer:""});VERLAUF.length=Math.min(VERLAUF.length,3000);this.save();
+  },
+  async umlagern(id,von,nach,n,vermerk){
+    if(nach===LABOR&&!BOXEN[LABOR])BOXEN[LABOR]={...LABORBOX};
+    const t=TEILE[id];let r=buchung(t,von,-n,false);t.bestand=r.bestand;r=buchung(t,nach,n,false);t.bestand=r.bestand;t.menge=r.menge;
+    if(!t.boxen)t.boxen=[];if(!t.boxen.includes(nach))t.boxen.push(nach);if(t.bestand[""]===0||(von===""&&!t.bestand[""]))delete t.bestand[""];
+    laborAufraeumen(t.bestand,t.boxen);
+    VERLAUF.unshift({zeit:Date.now(),teil:id,nr:t.nr,box:nach,alt:null,neu:null,ges:t.menge,text:umlagerText(von,nach,n,vermerk),wer:""});this.save();
+  },
+  async teilNeu(t){t.angelegt=t.angelegt||Date.now();TEILE[t.id]=t;VERLAUF.unshift({zeit:Date.now(),teil:t.id,nr:t.nr,alt:null,neu:t.menge,text:"neu angelegt",wer:""});this.save()},
+  async teilLoeschen(id){delete TEILE[id];this.save()},
+  async boxSpeichern(b){BOXEN[b.id]=b;this.save()},
+};
+
+const fbStore={
+  init(){
+    firebase.initializeApp(FIREBASE_CONFIG);
+    this.db=firebase.firestore();
+    this.db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    firebase.auth().getRedirectResult().catch(e=>toast("Anmeldung: "+e.message));
+    firebase.auth().onAuthStateChanged(u=>{
+      USER=u;
+      if(!u){BEREIT=false;zeigeLogin();return}
+      if(!ERLAUBTE_EMAILS.map(x=>x.toLowerCase()).includes((u.email||"").toLowerCase())){
+        $("#main").innerHTML=`<div class="karte"><p>Die Adresse <b>${esc(u.email)}</b> ist nicht freigeschaltet.</p><button class="k" onclick="firebase.auth().signOut()">Abmelden</button></div>`;return}
+      this.lauschen();
+    });
+  },
+  lauschen(){
+    if(this.l)return;this.l=true;let a=false,b=false;
+    this.db.collection("teile").onSnapshot(s=>{s.docChanges().forEach(c=>{if(c.type==="removed")delete TEILE[c.doc.id];else TEILE[c.doc.id]=c.doc.data()});a=true;if(a&&b){BEREIT=true;render()}},e=>toast("Fehler: "+e.message));
+    this.db.collection("boxen").onSnapshot(s=>{s.docChanges().forEach(c=>{if(c.type==="removed")delete BOXEN[c.doc.id];else BOXEN[c.doc.id]=c.doc.data()});b=true;if(a&&b){BEREIT=true;render()}},e=>toast("Fehler: "+e.message));
+    this.db.collection("verlauf").orderBy("zeit","desc").limit(300).onSnapshot(s=>{VERLAUF=s.docs.map(d=>d.data());if(location.hash.startsWith("#/verlauf"))render()});
+  },
+  async teilAendern(id,felder){await this.db.collection("teile").doc(id).update(felder)},
+  async mengeAendern(id,box,wert,setzen,text){
+    const ref=this.db.collection("teile").doc(id);let r,nr;
+    await this.db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();nr=d.nr;r=buchung(d,box,wert,setzen);
+      const f={bestand:r.bestand,menge:r.menge};if(setzen&&!Object.values(r.bestand).some(v=>v==null))f.ca=false;tx.update(ref,f)});
+    await this.db.collection("verlauf").add({zeit:Date.now(),teil:id,nr,box,alt:r.alt,neu:r.neu,ges:r.neuGes,text,wer:USER.email});
+  },
+  async umlagern(id,von,nach,n,vermerk){
+    if(nach===LABOR&&!BOXEN[LABOR])await this.boxSpeichern({...LABORBOX});
+    const ref=this.db.collection("teile").doc(id);let nr,ges;
+    await this.db.runTransaction(async tx=>{const d=(await tx.get(ref)).data();nr=d.nr;let r=buchung(d,von,-n,false);d.bestand=r.bestand;r=buchung(d,nach,n,false);ges=r.menge;
+      const boxen=[...(d.boxen||[])];if(!boxen.includes(nach))boxen.push(nach);const bs=r.bestand;if(von===""&&!bs[""])delete bs[""];laborAufraeumen(bs,boxen);tx.update(ref,{bestand:bs,menge:r.menge,boxen})});
+    await this.db.collection("verlauf").add({zeit:Date.now(),teil:id,nr,box:nach,alt:null,neu:null,ges,text:umlagerText(von,nach,n,vermerk),wer:USER.email});
+  },
+  async teilNeu(t){t.angelegt=t.angelegt||Date.now();await this.db.collection("teile").doc(t.id).set(t);
+    await this.db.collection("verlauf").add({zeit:Date.now(),teil:t.id,nr:t.nr,alt:null,neu:t.menge,text:"neu angelegt",wer:USER.email})},
+  async teilLoeschen(id){await this.db.collection("teile").doc(id).delete()},
+  async boxSpeichern(b){await this.db.collection("boxen").doc(b.id).set(b)},
+  async importieren(D){
+    const ops=[...D.boxes.map(b=>["boxen",b.id,b]),...D.parts.map(p=>["teile",p.id,p])];
+    for(let i=0;i<ops.length;i+=400){const batch=this.db.batch();
+      for(const [c,id,d] of ops.slice(i,i+400))batch.set(this.db.collection(c).doc(id),d);
+      await batch.commit();toast(`Import: ${Math.min(i+400,ops.length)} von ${ops.length}`)}
+  }
+};
+function zeigeLogin(){
+  $("#main").innerHTML=`<div class="karte" style="text-align:center"><p style="font-size:18px">Bitte mit deinem Google-Konto anmelden.</p>
+  <button class="k prim" onclick="anmelden()">Mit Google anmelden</button></div>`;
+}
+window.anmelden=function(){
+  const p=new firebase.auth.GoogleAuthProvider();
+  firebase.auth().signInWithPopup(p).catch(e=>{
+    if(/popup|operation-not-supported/i.test(e.code||""))firebase.auth().signInWithRedirect(p);else toast("Anmeldung fehlgeschlagen: "+e.message)});
+};
+
+function umlagerText(von,nach,n,vermerk){
+  const v=vermerk?` – ${vermerk}`:"";
+  if(nach===LABOR)return `${n} ins Labor (aus ${boxLabel(von)||"ohne Box"})${v}`;
+  if(von===LABOR)return `${n} zurück aus dem Labor → ${boxLabel(nach)||"ohne Box"}${v}`;
+  return `${n} umgelagert ${boxLabel(von)||"ohne Box"} → ${boxLabel(nach)||"ohne Box"}${v}`;
+}
+// ================= QR =================
+function qrSvg(text){
+  const q=qrcode(0,"M");q.addData(text);q.make();
+  const n=q.getModuleCount(),m=1,s=n+2*m;let d="";
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+const urlTeil=(id,box)=>APP_URL+"?t="+encodeURIComponent(id)+(box?"&b="+encodeURIComponent(box):"");
+const urlBox=id=>APP_URL+"?b="+encodeURIComponent(id);
+
+// ================= Helfer Daten =================
+function boxLabel(id){return BOXEN[id]?.label||id}
+function boxSort(a,b){const p=x=>{const m=/^([A-Z]+)(\d+)(?:-(\d+))?$/.exec(x)||[];return[(m[1]||"Z")==="L"?0:1,m[1]||x,+(m[2]||0),+(m[3]||0)]};
+  const A=p(a),B=p(b);for(let i=0;i<4;i++){if(A[i]<B[i])return-1;if(A[i]>B[i])return 1}return 0}
+function teileInBox(bid){return Object.values(TEILE).filter(t=>(t.boxen||[]).includes(bid)).sort((a,b)=>a.nr.localeCompare(b.nr,"de",{numeric:true}))}
+function mengeText(t){return t.menge==null?"?":(t.ca?"ca. ":"")+fmt(t.menge)}
+function mengeInBox(t,b){const v=bestandVon(t)[b];return v==null?"?":fmt(v)}
+function suchen(q){
+  const w=q.toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return[];
+  const res=[];
+  for(const t of Object.values(TEILE)){
+    const h=[t.nr,t.kurz,t.detail,t.lieferant,t.verkaeufer,t.hersteller,t.mair,(t.produkte||[]).join(" "),t.kategorie,t.baugroesse,t.verwendung,t.notiz,(t.boxen||[]).map(boxLabel).join(" ")].join(" ").toLowerCase();
+    if(w.every(x=>h.includes(x))){const s=t.nr.toLowerCase().startsWith(w[0])?0:(t.nr.toLowerCase().includes(w[0])?1:2);res.push([s,t])}
+  }
+  return res.sort((a,b)=>a[0]-b[0]||a[1].nr.localeCompare(b[1].nr)).map(x=>x[1]);
+}
+function teilZeile(t,w=[],box){
+  if(!Array.isArray(w))w=[];
+  const ziel=box?`#/t/${esc(t.id)}/${esc(box)}`:`#/t/${esc(t.id)}`;
+  const mehr=(t.boxen||[]).length>1;
+  const mt=box?`${esc(mengeInBox(t,box))}${mehr?`<div class="bes" style="font-weight:400">ges. ${esc(mengeText(t))}</div>`:""}`:esc(mengeText(t));
+  return `<div class="zeile" onclick="go('${ziel}')"><div class="links"><div class="nr">${hl(t.nr,w)}${t.pruefen?' <span class="chip warn">prüfen</span>':''}</div>
+  <div class="bes">${hl(t.kurz,w)}${t.baugroesse&&!t.kurz.includes(t.baugroesse)?" · "+hl(t.baugroesse,w):""}</div><div class="bes">${(t.boxen||[]).map(b=>(b===LABOR?"🔬 ":"")+esc(boxLabel(b))+(mehr?" ("+esc(mengeInBox(t,b))+")":"")).join(", ")||"<i>ohne Box</i>"}</div></div><div class="menge">${mt}</div></div>`;
+}
+
+// ================= Druckliste =================
+let DRUCK=LS.get("inv_druck",{boxen:[],streifen:[]});
+DRUCK.streifen.forEach(s=>{if(!s.n)s.n=1});DRUCK.rohre=DRUCK.rohre||[];
+function druckSpeichern(){LS.set("inv_druck",DRUCK);const n=DRUCK.boxen.length+(DRUCK.rohre||[]).length+DRUCK.streifen.reduce((a,s)=>a+(s.n||1),0);$("#dzahl").textContent=n?`(${n})`:""}
+window.druckBox=function(bid,mitTeilen){
+  if(!DRUCK.boxen.includes(bid))DRUCK.boxen.push(bid);
+  let n=0;if(mitTeilen)for(const t of teileInBox(bid))if(!DRUCK.streifen.some(s=>s.t===t.id&&s.b===bid&&!s.z)){DRUCK.streifen.push({t:t.id,b:bid,n:1});n++}
+  druckSpeichern();toast(`Zur Druckliste: Box ${boxLabel(bid)}${mitTeilen?` + ${n} Teile`:""}`);
+};
+window.druckTeil=function(id,box){
+  // box angegeben: genau ein Aufkleber für diese Box (jeder Tipp +1); sonst je Box einer
+  const t=TEILE[id];const bx=box!==undefined?[box]:((t.boxen&&t.boxen.length)?t.boxen:[""]);
+  let gesamt=0;
+  for(const b of bx){const e=DRUCK.streifen.find(s=>s.t===id&&s.b===b&&!s.z);if(e)e.n=(e.n||1)+1;else DRUCK.streifen.push({t:id,b,n:1});gesamt+=DRUCK.streifen.find(s=>s.t===id&&s.b===b&&!s.z).n}
+  druckSpeichern();toast(`Zur Druckliste: ${t.nr}${box!==undefined&&box?" ("+boxLabel(box)+")":""} – jetzt ${gesamt}×`);
+};
+window.druckZusatz=function(id){const e=DRUCK.streifen.find(s=>s.t===id&&s.z);if(e)e.n=(e.n||1)+1;else DRUCK.streifen.push({t:id,b:"",n:1,z:1});druckSpeichern();toast("Zusatz-Aufkleber für "+TEILE[id].nr+" auf der Druckliste")};
+window.druckRohr=function(bid){DRUCK.rohre.push(bid);druckSpeichern();toast("Rohr-Aufkleber "+boxLabel(bid)+" auf der Druckliste")};
+window.druckProdukt=function(k){const tl=Object.values(TEILE).filter(t=>k==="~mair"?t.mair:(t.produkte||[]).includes(k));tl.forEach(t=>{if(!DRUCK.streifen.some(s=>s.t===t.id&&s.z))DRUCK.streifen.push({t:t.id,b:"",n:1,z:1})});druckSpeichern();toast(tl.length+" Zusatz-Aufkleber auf der Druckliste")};
+function etikettenHtml(){
+  let h="";
+  const boxen=[...DRUCK.boxen];if(LS.get("inv_box2",false))for(let i=boxen.length-1;i>=0;i--)boxen.splice(i,0,boxen[i]);
+  for(let i=0;i<boxen.length;i+=2){
+    h+=`<div class="blatt">`;
+    boxen.slice(i,i+2).forEach((bid,k)=>{const b=BOXEN[bid]||{label:bid,name:""};
+      h+=`<div class="boxlab" style="top:${k*75}mm"><div class="bn">${esc(b.label)}</div><div class="bt">${esc(b.name||"")}</div><div class="q">${qrSvg(urlBox(bid))}</div></div>`});
+    h+=`<div class="schnitt" style="top:75mm"></div></div>`;
+  }
+  // Rohr-Aufkleber 44 x 75 mm, 4 pro Etikett (rechts 12 mm Rand frei)
+  for(let i=0;i<DRUCK.rohre.length;i+=4){
+    h+=`<div class="blatt">`;
+    DRUCK.rohre.slice(i,i+4).forEach((bid,k)=>{const b=BOXEN[bid]||{label:bid,name:""};
+      h+=`<div class="rohrlab" style="left:${(k%2)*44}mm;top:${Math.floor(k/2)*75}mm"><div class="q">${qrSvg(urlBox(bid))}</div><div class="bn">${esc(b.label)}</div><div class="bt">${esc(b.name||"")}</div></div>`});
+    h+=`<div class="schnitt" style="top:75mm;width:88mm"></div><div class="schnittv" style="left:44mm"></div><div class="schnittv" style="left:88mm"></div></div>`;
+  }
+  // Teile-Streifen; Zusatz-Aufkleber direkt darunter, ein Paar wird nie getrennt
+  const items=[];
+  DRUCK.streifen.filter(s=>TEILE[s.t]).forEach(s=>{const t=TEILE[s.t];const zus=(t.produkte||[]).length||t.mair;
+    for(let i=0;i<(s.n||1);i++){if(!s.z)items.push({t,s,typ:"h"});if(s.z||zus)items.push({t,s,typ:"z",paar:!s.z})}});
+  const seiten=[];let cur=[];
+  items.forEach((it,i)=>{if(it.typ==="h"&&items[i+1]?.paar&&cur.length===11){seiten.push(cur);cur=[]}
+    cur.push(it);if(cur.length===12){seiten.push(cur);cur=[]}});
+  if(cur.length)seiten.push(cur);
+  for(const seite of seiten){
+    h+=`<div class="blatt">`;
+    seite.forEach((it,k)=>{const t=it.t,y=k*12.5;
+      if(it.typ==="h")h+=`<div class="strip" style="top:${y}mm"><div class="q">${qrSvg(urlTeil(t.id,it.s.b))}</div><div class="rahmen">
+        <div class="z z1">${esc(t.nr)}</div><div class="z z2">${esc(t.kurz)}</div><div class="z z3">${esc(it.s.b?boxLabel(it.s.b):"")}</div></div></div>`;
+      else{const pr=(t.produkte||[]).join(" · ");
+        h+=`<div class="strip" style="top:${y}mm"><div class="zpfeil">${it.paar?"▲":""}</div><div class="rahmen zus"><div class="z zp">${it.paar?"":"<b>"+esc(t.nr)+"</b>&nbsp; "}${pr?"für: "+esc(pr):""}</div><div class="z zm">${t.mair?"Mair "+esc(t.mair):""}</div></div></div>`}
+      if(k<seite.length-1)h+=`<div class="schnitt" style="top:${y+12.5}mm${seite[k+1].paar?";border-top-style:dotted;opacity:.5":""}"></div>`});
+    h+=`</div>`;
+  }
+  return h;
+}
+function textEinpassen(root){
+  // Schrift verkleinern, bis Text in die Zelle passt
+  root.querySelectorAll(".bn,.bt,.z,.zp,.zm").forEach(e=>{let s=parseFloat(getComputedStyle(e).fontSize);let n=0;
+    while((e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)&&s>5&&n<60){s*=.94;e.style.fontSize=s+"px";n++}});
+}
+
+// ================= Ansichten =================
+function render(){
+  const h=location.hash||"#/";const [_,r,a,a2]=h.split("/");
+  document.querySelectorAll("#nav a").forEach(x=>x.classList.toggle("akt",x.dataset.r===(r||"")));
+  druckSpeichern();
+  if(r!=="druck")$("#druck").innerHTML="";
+  if(!BEREIT)return;
+  const M=$("#main");
+  const anz=Object.keys(TEILE).length;
+  if(!anz&&r!=="mehr"){M.innerHTML=`<div class="karte"><p><b>Die Datenbank ist noch leer.</b></p>
+    <p>Wähle die Datei <b>inventur-daten.json</b> (die Übernahme aus deiner Excel-Liste) – oder eine <b>Sicherung</b> (Excel-Datei aus der App).</p>
+    <input type="file" accept=".json,.xlsx" onchange="importDatei(this.files[0])"></div>`;return}
+  if(r==="t")return ansichtTeil(M,decodeURIComponent(a||""),a2!==undefined?decodeURIComponent(a2):undefined);
+  if(r==="b")return ansichtBox(M,decodeURIComponent(a||""));
+  if(r==="boxen")return ansichtBoxen(M);
+  if(r==="labor")return ansichtLabor(M);
+  if(r==="produkte")return ansichtProdukte(M,a?decodeURIComponent(a):"");
+  if(r==="neu")return ansichtNeu(M);
+  if(r==="druck")return ansichtDruck(M);
+  if(r==="pruefen")return ansichtPruefen(M);
+  if(r==="verlauf")return ansichtVerlauf(M);
+  if(r==="mehr")return ansichtMehr(M);
+  return ansichtSuche(M);
+}
+let FILTER={kat:"",box:"",leer:false};
+function hl(text,w){let t=esc(text);if(!Array.isArray(w))return t;for(const x of w){if(!x)continue;t=t.replace(new RegExp("("+x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"),"<mark>$1</mark>")}return t}
+function ansichtSuche(M){
+  const q=$("#suche").value.trim();const w=q.toLowerCase().split(/\s+/).filter(Boolean);
+  const aktiv=q||FILTER.kat||FILTER.box||FILTER.leer;
+  const kats=[...new Set(Object.values(TEILE).map(t=>t.kategorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+  const filt=`<div class="filter">
+    <select onchange="FILTER.kat=this.value;render()"><option value="">Alle Kategorien</option>${kats.map(k=>`<option ${k===FILTER.kat?"selected":""}>${esc(k)}</option>`).join("")}</select>
+    <select onchange="FILTER.box=this.value;render()"><option value="">Alle Boxen</option>${Object.keys(BOXEN).sort(boxSort).map(b=>`<option value="${esc(b)}" ${b===FILTER.box?"selected":""}>${esc(boxLabel(b))}</option>`).join("")}</select>
+    <label style="align-self:center"><input type="checkbox" ${FILTER.leer?"checked":""} onchange="FILTER.leer=this.checked;render()"> nur Bestand 0</label>
+    ${aktiv?`<button class="k" style="padding:5px 12px;font-size:15px" onclick="FILTER={kat:'',box:'',leer:false};$('#suche').value='';render()">✕ zurücksetzen</button>`:""}</div>`;
+  if(!aktiv){M.innerHTML=`<div class="karte"><b>${fmt(Object.keys(TEILE).length)} Teile</b> in ${Object.keys(BOXEN).length} Boxen.<br>
+    <span class="info">Oben eintippen – mehrere Wörter grenzen ein (z. B. „0603 10k“). 📷 scannt einen Aufkleber.</span>${filt}</div>`+boxKacheln();return}
+  let res=w.length?suchen(q):Object.values(TEILE).sort((a,b)=>a.nr.localeCompare(b.nr,"de",{numeric:true}));
+  if(FILTER.kat)res=res.filter(t=>t.kategorie===FILTER.kat);
+  if(FILTER.box)res=res.filter(t=>(t.boxen||[]).includes(FILTER.box));
+  if(FILTER.leer)res=res.filter(t=>!t.menge);
+  const bx=w.length?Object.keys(BOXEN).filter(id=>{const h=(BOXEN[id].label+" "+(BOXEN[id].name||"")).toLowerCase();return w.every(x=>h.includes(x))}).sort(boxSort):[];
+  M.innerHTML=`<div class="karte">${filt}
+    ${bx.length?`<div style="margin-bottom:6px">${bx.map(id=>`<a class="chip" href="#/b/${esc(id)}">📦 ${hl(BOXEN[id].label,w)} · ${hl(BOXEN[id].name||"",w)}</a>`).join("")}</div>`:""}
+    <div class="info">${res.length} Teil${res.length===1?"":"e"}${res.length>200?" – die ersten 200":""}</div>
+    ${res.slice(0,200).map(t=>teilZeile(t,w)).join("")||"<p>Nichts gefunden.</p>"}</div>`;
+}
+function boxKacheln(){
+  return `<div class="boxkachel">`+Object.keys(BOXEN).filter(id=>id!==LABOR).sort(boxSort).map(id=>{const b=BOXEN[id];
+    return `<div onclick="go('#/b/${esc(id)}')"><b>${esc(b.label)}</b><span>${esc(b.name||"")}</span><br><span>${teileInBox(id).length} Teile</span></div>`}).join("")+`</div>`;
+}
+function ansichtBoxen(M){M.innerHTML=`<div class="karte"><button class="k" onclick="neueBox()">+ Neue Box</button></div>`+boxKacheln()}
+window.neueBox=async function(){
+  const label=prompt("Bezeichnung der neuen Box (z. B. Lager 56 oder B 40):");if(!label)return;
+  const id=label.trim().replace(/^Lager\s*/i,"L").replace(/\s+/g,"").replace(/\//g,"-").toUpperCase();
+  if(BOXEN[id])return toast("Diese Box gibt es schon.");
+  const name=prompt("Inhalt / Name der Box (z. B. Widerstände 0603):")||"";
+  await store.boxSpeichern({id,label:label.trim(),name});go("#/b/"+id);
+};
+function ansichtProdukte(M,k){
+  const hat=(t,k)=>k==="~mair"?!!t.mair:(t.produkte||[]).includes(k);
+  if(k){const tl=Object.values(TEILE).filter(t=>hat(t,k)).sort((a,b)=>a.nr.localeCompare(b.nr,"de",{numeric:true}));
+    M.innerHTML=`<div class="karte"><div class="titel">${k==="~mair"?"Teile mit Mair-Nr.":esc(k)}</div><div class="info">${k==="~mair"?"Bestückernummer vorhanden":esc(produktName(k))} · ${tl.length} Teile</div>
+      <div class="knopfreihe" style="justify-content:flex-start"><button class="k" ${tl.length?"":"disabled"} onclick="druckProdukt('${esc(k)}')">🖨 Zusatz-Aufkleber für alle</button><button class="k" onclick="go('#/produkte')">← alle Produkte</button></div></div>
+      <div class="karte">${tl.map(t=>teilZeile(t)+(t.mair&&k!=="~mair"?"":"")).join("")||"<p>Noch keine Teile zugeordnet – beim Teil über „✎ Bearbeiten“ zuordnen.</p>"}</div>`;return}
+  const n=k=>Object.values(TEILE).filter(t=>hat(t,k)).length;
+  M.innerHTML=`<div class="karte"><div class="titel">Produkte</div><div class="info">Welche Teile gehören zu welchem Produkt. Zuordnen beim Teil über „✎ Bearbeiten“.</div></div>
+   <div class="boxkachel">${produktListe().map(([k,nm])=>`<div onclick="go('#/produkte/${esc(k)}')"><b>${esc(k)}</b><span>${esc(nm)}</span><br><span>${n(k)} Teile</span></div>`).join("")}
+   <div onclick="go('#/produkte/~mair')"><b>Mair-Nr.</b><span>alle Teile mit Bestückernummer</span><br><span>${n("~mair")} Teile</span></div></div>`;
+}
+function ansichtLabor(M){
+  const tl=Object.values(TEILE).filter(t=>(bestandVon(t)[LABOR]||0)>0).sort((a,b)=>a.nr.localeCompare(b.nr,"de",{numeric:true}));
+  const z=new Map();for(const v of VERLAUF)if(!z.has(v.teil)&&v.box===LABOR)z.set(v.teil,v);
+  M.innerHTML=`<div class="karte"><div class="titel">🔬 Labor</div>
+    <div class="info">Teile, die für Prototypen ins Labor gegangen sind. Beim Teil mit „← zurück aus dem Labor“ wieder einräumen – oder im Labor „Entnehmen“, wenn sie verbaut sind.</div></div>
+    <div class="karte"><div class="info">${tl.length} Teil${tl.length===1?"":"e"} im Labor</div>
+    ${tl.map(t=>{const v=z.get(t.id);return teilZeile(t,[],LABOR)+(v?`<div class="info" style="margin:-6px 6px 6px">seit ${new Date(v.zeit).toLocaleDateString("de-DE")}${/ – (.*)$/.test(v.text||"")?" · "+esc((v.text||"").split(" – ").slice(1).join(" – ")):""}</div>`:"")}).join("")||"<p>Zurzeit ist nichts im Labor.</p>"}</div>`;
+}
+function ansichtBox(M,bid){
+  if(bid===LABOR)return ansichtLabor(M);
+  const b=BOXEN[bid];
+  if(!b){M.innerHTML=`<div class="karte">Box „${esc(bid)}“ nicht gefunden.</div>`;return}
+  const tl=teileInBox(bid);
+  M.innerHTML=`<div class="karte"><div class="titel">${esc(b.label)}</div>
+    <input class="f" id="bname" value="${esc(b.name||"")}" placeholder="Inhalt der Box" onchange="boxName('${esc(bid)}',this.value)">
+    <div class="knopfreihe" style="justify-content:flex-start">
+      <button class="k" onclick="druckBox('${esc(bid)}',false)">🖨 Box-Aufkleber</button>
+      <button class="k" onclick="druckBox('${esc(bid)}',true)">🖨 Box + alle Teile</button>
+      <button class="k" onclick="druckRohr('${esc(bid)}')">🖨 Rohr-Aufkleber</button>
+      <button class="k" onclick="go('#/neu/${esc(bid)}')">+ Neues Teil hier</button></div></div>
+    <div class="karte"><div class="info">${tl.length} Teile</div>${tl.map(t=>teilZeile(t,[],bid)).join("")}</div>`;
+}
+window.boxName=async(bid,v)=>{await store.boxSpeichern({...BOXEN[bid],name:v.trim()});toast("Gespeichert")};
+
+let AKTBOX={};
+function ansichtTeil(M,id,boxAusLink){
+  const t=TEILE[id];
+  if(!t){M.innerHTML=`<div class="karte">Teil Nr. ${esc(id)} nicht gefunden.</div>`;return}
+  const best=bestandVon(t);const bx=Object.keys(best);
+  if(boxAusLink!==undefined&&bx.includes(boxAusLink)&&ansichtTeil.letzter!==location.hash)AKTBOX[id]=boxAusLink;
+  ansichtTeil.letzter=location.hash;
+  if(!bx.includes(AKTBOX[id]))AKTBOX[id]=bx[0];
+  const ak=AKTBOX[id];const mehr=bx.length>1;
+  const imLabor=best[LABOR]||0;const lagerSumme=(t.menge??0)-imLabor;
+  const zielZurueck=ak!==LABOR?ak:(bx.find(b=>b!==LABOR)??"");
+  const f=(k,l)=>t[k]?`<div><span class="info">${l}:</span> ${esc(t[k])}</div>`:"";
+  const andere=Object.keys(BOXEN).filter(b=>b!==LABOR).sort(boxSort).filter(b=>b!==ak);
+  M.innerHTML=`<div class="karte">
+    <div class="titel">${esc(t.nr)}</div><div>${esc(t.kurz)}</div>
+    <div style="margin:6px 0">${(t.boxen||[]).map(b=>`<a class="chip" href="#/b/${esc(b)}">${b===LABOR?"🔬":"📦"} ${esc(boxLabel(b))}${BOXEN[b]?.name?" · "+esc(BOXEN[b].name):""}</a>`).join("")||'<span class="chip warn">keine Box</span>'}</div>
+    ${t.pruefen||t.notiz?`<div class="hinweis">${t.pruefen?"<b>Bitte prüfen.</b> ":""}${esc(t.notiz||"")}${t.pruefen?` <button class="k" style="padding:4px 10px;font-size:14px" onclick="erledigt('${esc(id)}')">✓ erledigt</button>`:""}</div>`:""}
+  </div>
+  <div class="karte" style="text-align:center">
+    ${mehr?`<div class="info">Box wählen</div><div class="knopfreihe">${bx.map(b=>`<button class="k ${b===ak?"prim":""}" ${b===LABOR&&b!==ak?'style="background:#eef7ee;border-color:#9ccc9c"':""} onclick="AKTBOX['${esc(id)}']='${esc(b)}';render()">${b===LABOR?"🔬 ":""}${esc(b?boxLabel(b):"ohne Box")}<br><b>${esc(mengeInBox(t,b))}</b></button>`).join("")}</div>`:""}
+    <div class="info">Bestand${mehr?" in "+esc(boxLabel(ak)):""}</div><div class="gross">${mehr?esc(mengeInBox(t,ak)):esc(mengeText(t))}</div>
+    ${mehr?`<div class="info" style="margin-top:-4px">gesamt ${esc(mengeText(t))}${imLabor?` · davon <b>${fmt(imLabor)} im Labor</b>, ${t.menge==null?"?":fmt(lagerSumme)} im Lager`:""}</div>`:""}
+    <input id="anz" class="zahl" type="number" inputmode="numeric" min="0" placeholder="Anzahl">
+    <div class="knopfreihe">
+      <button class="k rot" onclick="buchen('${esc(id)}',-1)">− Entnehmen</button>
+      <button class="k gruen" onclick="buchen('${esc(id)}',1)">+ Einlagern</button>
+      <button class="k" onclick="buchen('${esc(id)}',0)">= Bestand setzen</button>
+    </div>
+    <div class="knopfreihe" style="margin-top:4px">
+      ${ak!==LABOR?`<button class="k" style="background:#eef7ee;border-color:#9ccc9c" onclick="laborBuchen('${esc(id)}',true)">🔬 → ins Labor</button>`:""}
+      ${imLabor?`<button class="k" style="background:#eef7ee;border-color:#9ccc9c" onclick="laborBuchen('${esc(id)}',false)">← zurück aus dem Labor${zielZurueck?" nach "+esc(boxLabel(zielZurueck)):""}</button>`:""}
+    </div>
+    ${zaehlhilfeHtml(t)}
+    ${true?`<details style="margin-top:6px;text-align:left" ${ak?"":"open"}><summary class="info" style="cursor:pointer">⇄ ${ak?"In eine andere Box umlagern":"In eine Box einräumen"}</summary>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">Anzahl aus dem Feld oben von <b>${esc(ak?boxLabel(ak):"ohne Box")}</b> nach
+      <select id="umziel" class="f" style="width:auto">${andere.map(b=>`<option value="${esc(b)}" ${bx.includes(b)?"selected":""}>${esc(boxLabel(b))}${BOXEN[b]?.name?" – "+esc(BOXEN[b].name):""}</option>`).join("")}</select>
+      <button class="k" onclick="umlagern('${esc(id)}')">Umlagern</button></div></details>`:""}
+  </div>
+  <div class="karte">
+    ${f("detail","Details")}${f("verkaeufer","Verkäufer")}${f("hersteller","Hersteller")}${!t.verkaeufer&&!t.hersteller?f("lieferant","Lieferant/Hersteller"):""}${f("kategorie","Kategorie")}${f("baugroesse","Baugröße")}${f("verwendung","Verwendung")}
+    ${(t.produkte||[]).length?`<div><span class="info">Produkte:</span> ${t.produkte.map(k=>`<a class="chip" href="#/produkte/${esc(k)}">${esc(k)}</a>`).join("")}</div>`:""}${f("mair","Mair-Nr.")}
+    <div class="info" style="margin-top:4px">Interne Nr. ${esc(t.id)}</div>
+    <div class="knopfreihe" style="justify-content:flex-start">
+      <button class="k" onclick="druckTeil('${esc(id)}','${esc(ak)}')">🖨 Aufkleber${ak?" für "+esc(boxLabel(ak)):""} (+1)</button>
+      ${(t.produkte||[]).length||t.mair?`<button class="k" onclick="druckZusatz('${esc(id)}')">🖨 nur Zusatz-Aufkleber</button>`:""}
+      <button class="k" onclick="go('#/neu/~${esc(id)}')">✎ Bearbeiten</button>
+    </div>
+    <div class="info">Jeder Tipp auf 🖨 setzt einen weiteren Aufkleber auf die Druckliste – z. B. für mehrere Tüten desselben Teils.</div>
+  </div>
+  <div class="karte"><b>Letzte Buchungen</b><div id="tverlauf" class="info">${VERLAUF.filter(v=>v.teil===id).slice(0,8).map(verlaufText).join("")||"–"}</div></div>`;
+  setTimeout(()=>{if(matchMedia("(pointer:fine)").matches)$("#anz")?.focus()},50);
+}
+function zaehlhilfeHtml(t){
+  const bau=bauVorschlag((t.baugroesse||"")+" "+(t.kurz||""));const p=t.teilung||(/0201|0402/.test(bau)?2:4);const dk=t.banddicke||0.75;
+  return `<details style="margin-top:6px;text-align:left"><summary class="info" style="cursor:pointer">📏 Zählhilfe für Gurtband / Rolle</summary>
+   <div style="margin-top:8px" oninput="zhRechnen()">
+    <label class="f">Teilung (Abstand der Bauteile)</label>
+    <select id="zh_p" class="f" style="width:auto" onchange="zhRechnen()">${[2,4,8,12,16,20,24].map(x=>`<option value="${x}" ${x===p?"selected":""}>${x} mm</option>`).join("")}</select>
+    <div class="info">Tipp: 1 Loch je Bauteil = 4 mm · 2 Bauteile je Loch = 2 mm · 2 Löcher je Bauteil = 8 mm</div>
+    <div class="raster">
+     <div><label class="f"><b>Gurtband:</b> Länge in cm (mehrere Stücke mit +)</label><input id="zh_l" class="f" inputmode="decimal" placeholder="z. B. 39 oder 25+12,5"></div>
+     <div><label class="f"><b>Rolle:</b> Ø Bandwickel außen / Kern innen in cm</label><div style="display:flex;gap:6px"><input id="zh_D" class="f" inputmode="decimal" placeholder="außen"><input id="zh_d" class="f" inputmode="decimal" placeholder="innen"></div>
+      <label class="f">Banddicke in mm</label><input id="zh_t" class="f" inputmode="decimal" value="${String(dk).replace(".",",")}" style="max-width:120px"></div>
+    </div>
+    <div id="zh_erg" style="font-size:20px;margin:8px 0"></div>
+    <button class="k" onclick="zhUebernehmen('${esc(t.id)}')">Ergebnis ins Anzahl-Feld</button>
+    <div class="info">Hat die Spule eine eingeprägte Skala (z. B. „0.75T 5K“), ist die meist genauer. Rolle: ±15 %.</div>
+   </div></details>`;
+}
+window.zhRechnen=function(){const num=x=>parseFloat(String(x||"").replace(",","."));const p=+$("#zh_p").value;
+  const L=($("#zh_l").value||"").split("+").map(num).filter(x=>x>0).reduce((a,b)=>a+b,0);
+  const D=num($("#zh_D").value),d=num($("#zh_d").value),tt=num($("#zh_t").value);
+  let n=null,txt="";
+  if(L>0){n=Math.ceil(L*10/p);txt=`Gurt ${String(+L.toFixed(1)).replace(".",",")} cm ÷ ${p} mm ≈ <b>${fmt(n)} Stück</b>`}
+  else if(D>d&&d>0&&tt>0){n=Math.round(Math.PI*((D*10)**2-(d*10)**2)/(4*tt*p)/10)*10;txt=`Rolle ≈ <b>ca. ${fmt(n)} Stück</b> (±15 %)`}
+  $("#zh_erg").innerHTML=txt;zhRechnen.n=n;return n};
+window.zhUebernehmen=async function(id){const n=zhRechnen();if(!n)return toast("Bitte Länge oder Durchmesser eingeben.");
+  const p=+$("#zh_p").value,tt=parseFloat(($("#zh_t").value||"").replace(",","."));const t=TEILE[id];
+  if(t.teilung!==p||t.banddicke!==tt){try{await store.teilAendern(id,{teilung:p,banddicke:tt})}catch(e){}}
+  setTimeout(()=>{const a=$("#anz");if(a){a.value=n;a.focus()}},350);toast(n+" übernommen – jetzt z. B. „= Bestand setzen“ tippen")};
+function verlaufText(v){
+  const z=new Date(v.zeit).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"});
+  if(v.alt==null&&v.neu==null)return `<div>${z}: ${esc(v.text||"")}</div>`;
+  return `<div>${z}: ${v.box?esc(boxLabel(v.box))+" ":""}${fmt(v.alt)} → <b>${fmt(v.neu)}</b> ${esc(v.text||"")}</div>`;
+}
+window.buchen=async function(id,richtung){
+  const n=parseInt($("#anz").value,10);
+  if(isNaN(n)||n<0||(richtung!==0&&n===0))return toast("Bitte zuerst eine Anzahl eingeben.");
+  const t=TEILE[id];const box=AKTBOX[id];const vorh=bestandVon(t)[box];
+  if(richtung===-1&&vorh!=null&&n>vorh&&!confirm(`In ${boxLabel(box)||"dieser Box"} sind nur ${vorh}. Trotzdem ${n} entnehmen?`))return;
+  try{
+    if(richtung===0)await store.mengeAendern(id,box,n,true,"Bestand gesetzt");
+    else await store.mengeAendern(id,box,richtung*n,false,richtung<0?"entnommen":"eingelagert");
+    toast(`${t.nr}${box?" ("+boxLabel(box)+")":""}: ${richtung<0?"−":richtung>0?"+":"="}${n} gebucht`);render();
+  }catch(e){toast("Fehler: "+e.message)}
+};
+window.laborBuchen=async function(id,hin){
+  const t=TEILE[id];const best=bestandVon(t);const ak=AKTBOX[id];
+  let n=parseInt($("#anz").value,10);
+  if(!hin&&(isNaN(n)||n<=0))n=best[LABOR]||0;
+  if(isNaN(n)||n<=0)return toast("Bitte oben eingeben, wie viele ins Labor gehen.");
+  const von=hin?ak:LABOR;const nach=hin?LABOR:(ak!==LABOR?ak:(Object.keys(best).find(b=>b!==LABOR)??""));
+  const vorh=best[von];
+  if(vorh!=null&&n>vorh&&!confirm(`${hin?"In "+(boxLabel(von)||"dieser Box"):"Im Labor"} sind nur ${vorh}. Trotzdem ${n} buchen?`))return;
+  let vermerk="";if(hin){vermerk=prompt("Vermerk (optional), z. B. Prototyp / für wen:","");if(vermerk===null)return}
+  try{await store.umlagern(id,von,nach,n,(vermerk||"").trim());AKTBOX[id]=hin?von:nach;
+    toast(hin?`${n} ins Labor gebucht`:`${n} zurück nach ${boxLabel(nach)||"ohne Box"}`);render()}catch(e){toast("Fehler: "+e.message)}
+};
+window.umlagern=async function(id){
+  const n=parseInt($("#anz").value,10);const von=AKTBOX[id],nach=$("#umziel").value;
+  if(isNaN(n)||n<=0)return toast("Bitte oben die Anzahl eingeben, die umgelagert wird.");
+  const vorh=bestandVon(TEILE[id])[von];
+  if(vorh!=null&&n>vorh&&!confirm(`In ${boxLabel(von)} sind nur ${vorh}. Trotzdem ${n} umlagern?`))return;
+  try{await store.umlagern(id,von,nach,n);AKTBOX[id]=nach;toast(`${n} nach ${boxLabel(nach)} umgelagert`);render()}catch(e){toast("Fehler: "+e.message)}
+};
+window.erledigt=async id=>{await store.teilAendern(id,{pruefen:false});render()};
+
+let FORMBOXEN=[],FORMMENGEN={},FORMPROD=[],AUTO={},BEARB=false;
+// ---- Doppelt-Prüfung: Leerzeichen, Bindestriche, Punkte usw. ignorieren
+const norm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function abstand(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let v=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const w=[i];let mn=i;for(let j=1;j<=b.length;j++){w[j]=Math.min(v[j]+1,w[j-1]+1,v[j-1]+(a[i-1]===b[j-1]?0:1));mn=Math.min(mn,w[j])}if(mn>max)return max+1;v=w}return v[b.length]}
+function aehnliche(nr,ohneId){
+  const n=norm(nr);if(n.length<3)return {gleich:[],aehnlich:[]};
+  const gleich=[],aehnlich=[];const max=n.length>=8?2:1;
+  for(const t of Object.values(TEILE)){if(t.id===ohneId)continue;const m=norm(t.nr);if(!m)continue;
+    if(m===n)gleich.push(t);
+    else if((n.length>=5&&(m.includes(n)||n.includes(m))&&Math.min(m.length,n.length)>=5)||abstand(n,m,max)<=max)aehnlich.push(t)}
+  return {gleich,aehnlich:aehnlich.sort((a,b)=>Math.abs(norm(a.nr).length-n.length)-Math.abs(norm(b.nr).length-n.length)).slice(0,6)};
+}
+function werteListe(k){return [...new Set(Object.values(TEILE).map(t=>t[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de")).map(v=>`<option value="${esc(v)}">`).join("")}
+function ansichtNeu(M){
+  const arg=decodeURIComponent((location.hash.split("/")[2])||"");
+  const bearbeiten=arg.startsWith("~");const t=bearbeiten?TEILE[arg.slice(1)]:null;
+  const v=k=>esc(t?.[k]??"");
+  FORMBOXEN=t?[...(t.boxen||[])]:(arg&&!bearbeiten?[arg]:[]);FORMMENGEN={};FORMPROD=t?[...(t.produkte||[])]:[];AUTO={};BEARB=bearbeiten;
+  const katOpt=cur=>["",...KATEGORIEN,...(cur&&!KATEGORIEN.includes(cur)?[cur]:[])].map(k=>`<option ${k===(cur||"")?"selected":""}>${esc(k)}</option>`).join("");
+  M.innerHTML=`<div class="karte"><div class="titel">${bearbeiten?"Teil bearbeiten":"Neues Teil anlegen"}</div>
+   <div class="abschnitt">Artikel</div>
+   <label class="f">Artikelnummer *</label><input class="f" id="f_nr" value="${v("nr")}" autocapitalize="characters" oninput="formVorschau()" placeholder="z. B. ERJ-3EKF1131V">
+   <div id="f_dup"></div>
+   <label class="f">Kurzbeschreibung – steht auf dem Aufkleber</label><input class="f" id="f_kurz" value="${v("kurz")}" oninput="vorschlaege();formVorschau()" placeholder="z. B. RES SMD 1.13K OHM 1% 1/10W 0603">
+   <div id="f_tipp"></div>
+   <label class="f">Detaillierte Beschreibung</label><textarea class="f" id="f_detail" rows="2" oninput="vorschlaege();formVorschau()">${v("detail")}</textarea>
+   <div class="abschnitt">Lagerort & Bestand</div>
+   <label class="f">Box(en)</label>
+   <div class="boxwahl" id="f_boxwahl"></div>
+   <datalist id="dl_box">${Object.keys(BOXEN).filter(b=>b!==LABOR).sort(boxSort).map(b=>`<option value="${esc(boxLabel(b))} – ${esc(BOXEN[b].name||"")}">`).join("")}</datalist>
+   ${bearbeiten?`<div class="info" style="margin-top:6px">Bestand: <b>${esc(mengeText(t))}</b> – ändern über Entnehmen/Einlagern/Umlagern beim Teil. Entfernst du hier eine Box, wandert ihr Bestand in die erste verbleibende Box.</div>`:
+   `<label class="f">Anfangsbestand</label><div id="f_mengen"></div>`}
+   <div class="abschnitt">Weitere Angaben</div>
+   <div class="raster">
+    <div><label class="f">Kategorie</label><select class="f" id="f_kategorie" onchange="AUTO.kategorie=false;vorschlaege();formVorschau()">${katOpt(t?.kategorie)}</select></div>
+    <div><label class="f">Baugröße</label><input class="f" id="f_baugroesse" list="dl_bau" value="${v("baugroesse")}" oninput="AUTO.baugroesse=false;vorschlaege();formVorschau()"><datalist id="dl_bau">${werteListe("baugroesse")}</datalist></div>
+    <div><label class="f">Verkäufer</label><input class="f" id="f_verkaeufer" list="dl_vk" value="${v("verkaeufer")||(t&&!t.hersteller?v("lieferant"):"")}" placeholder="DigiKey, Mouser, Bürklin …"><datalist id="dl_vk">${werteListe("verkaeufer")}</datalist></div>
+    <div><label class="f">Hersteller</label><input class="f" id="f_hersteller" list="dl_hs" value="${v("hersteller")}"><datalist id="dl_hs">${werteListe("hersteller")}</datalist></div>
+   </div>
+   <div class="abschnitt">Produkt</div>
+   <div class="info">Für welche Produkte wird das Teil gebraucht? Steht dann auf dem Zusatz-Aufkleber.</div>
+   <div id="f_produkte" class="boxwahl"></div>
+   <label class="f">Bestücker-Nr. (Mair)</label><input class="f" id="f_mair" value="${v("mair")}" placeholder="z. B. 10-2680-01" style="max-width:240px">
+   <label class="f">Notiz</label><input class="f" id="f_notiz" value="${v("notiz")}">
+   <div class="abschnitt">So sieht der Aufkleber aus</div>
+   <div id="f_vorschau" style="overflow:hidden"></div>
+   <div class="leiste">
+     <button class="k prim" onclick="teilSpeichern(${bearbeiten?`'${esc(t.id)}'`:"null"})">💾 Speichern</button>
+     ${!bearbeiten?`<label><input type="checkbox" id="f_druck" checked> Aufkleber auf die Druckliste</label>`:`<button class="k" onclick="history.back()">Abbrechen</button><button class="k rot" style="margin-left:auto" onclick="teilLoeschen('${esc(t.id)}')">Löschen</button>`}
+   </div></div>`;
+  boxWahlZeichnen();produktWahlZeichnen();formVorschau();
+  if(!bearbeiten)$("#f_nr").focus();
+}
+function boxWahlZeichnen(){
+  $("#f_boxwahl").innerHTML=FORMBOXEN.map((b,i)=>`<span class="chip">${esc(boxLabel(b))}${BOXEN[b]?.name?" · "+esc(BOXEN[b].name):""}<b onclick="FORMBOXEN.splice(${i},1);AUTO.box=false;boxWahlZeichnen();formVorschau()">✕</b></span>`).join("")+
+   `<input id="f_boxein" list="dl_box" placeholder="${FORMBOXEN.length?"weitere Box …":"Box wählen oder Nummer tippen, z. B. 18"}" onchange="boxHinzu(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();boxHinzu(this.value)}">`;
+  const fm=$("#f_mengen");if(!fm)return;
+  const bx=FORMBOXEN.length?FORMBOXEN:[""];
+  fm.innerHTML=bx.map(b=>`<div style="display:flex;gap:10px;align-items:center;margin:4px 0">${bx.length>1||b?`<span style="min-width:110px">${esc(b?boxLabel(b):"ohne Box")}</span>`:""}
+    <input class="f fmenge" data-b="${esc(b)}" type="number" inputmode="numeric" min="0" placeholder="0" value="${FORMMENGEN[b]??""}" oninput="FORMMENGEN[this.dataset.b]=this.value" style="max-width:160px;font-size:20px"></div>`).join("");
+}
+let boxBusy=false;
+window.boxHinzu=function(val){
+  val=(val||"").trim();if(!val||boxBusy)return;boxBusy=true;try{boxHinzu2(val)}finally{boxBusy=false}
+};
+function boxHinzu2(val){
+  const lab=val.split(" – ")[0].trim().toLowerCase();
+  let id=Object.keys(BOXEN).find(b=>boxLabel(b).toLowerCase()===lab||b.toLowerCase()===lab);
+  if(!id&&/^\d+(\/\d+)?$/.test(lab))id=Object.keys(BOXEN).find(b=>boxLabel(b).toLowerCase()==="lager "+lab);
+  if(!id)return toast("Box „"+val+"“ gibt es nicht – unter „Boxen“ neu anlegen.");
+  if(!FORMBOXEN.includes(id))FORMBOXEN.push(id);
+  AUTO.box=false;$("#f_boxein").value="";boxWahlZeichnen();formVorschau();setTimeout(()=>$("#f_boxein").focus(),0);
+}
+function produktWahlZeichnen(){
+  $("#f_produkte").innerHTML=produktListe().map(([k,n])=>`<span class="chip ${FORMPROD.includes(k)?"aktiv":""}" title="${esc(n)}" onclick="prodToggle('${esc(k)}')">${FORMPROD.includes(k)?"✓ ":""}${esc(k)}</span>`).join("")+
+    `<span class="chip" onclick="prodNeu()">+ neues Produkt</span>`;
+}
+window.prodToggle=k=>{const i=FORMPROD.indexOf(k);if(i>=0)FORMPROD.splice(i,1);else FORMPROD.push(k);produktWahlZeichnen()};
+window.prodNeu=()=>{const k=(prompt("Kürzel für das neue Produkt (kurz, z. B. MS8):")||"").trim();if(!k)return;
+  const l=LS.get("inv_produkte",[]);if(!l.includes(k)){l.push(k);LS.set("inv_produkte",l)}if(!FORMPROD.includes(k))FORMPROD.push(k);produktWahlZeichnen()};
+window.vorschlaege=function(){
+  if(BEARB||!$("#f_kategorie"))return;
+  const txt=$("#f_kurz").value+" "+$("#f_detail").value;
+  const kat=katVorschlag(txt),bau=bauVorschlag(txt);const ks=$("#f_kategorie"),bs=$("#f_baugroesse");
+  if(kat&&(AUTO.kategorie||!ks.value)){ks.value=kat;AUTO.kategorie=true}else if(!kat&&AUTO.kategorie){ks.value="";AUTO.kategorie=false}
+  if(bau&&(AUTO.baugroesse||!bs.value)){bs.value=bau;AUTO.baugroesse=true}else if(!bau&&AUTO.baugroesse){bs.value="";AUTO.baugroesse=false}
+  const box=boxVorschlag(ks.value,bauVorschlag(bs.value)||bs.value,txt);
+  if(box&&(AUTO.box||!FORMBOXEN.length)&&FORMBOXEN[0]!==box){FORMBOXEN=[box];AUTO.box=true;boxWahlZeichnen()}
+  else if(!box&&AUTO.box){FORMBOXEN=[];AUTO.box=false;boxWahlZeichnen()}
+  const teile=[AUTO.kategorie&&ks.value,AUTO.baugroesse&&bs.value,AUTO.box&&FORMBOXEN[0]&&(boxLabel(FORMBOXEN[0])+(BOXEN[FORMBOXEN[0]]?.name?" – "+BOXEN[FORMBOXEN[0]].name:""))].filter(Boolean);
+  $("#f_tipp").innerHTML=teile.length?`<div class="hinweis" style="background:#eef6ff;border-color:#bcd4ee">💡 <b>Vorschlag:</b> ${teile.map(esc).join(" · ")}<div class="info">Aus der Beschreibung erkannt und eingetragen – einfach ändern, falls es nicht passt.</div></div>`:"";
+};
+window.formVorschau=function(){
+  const nr=$("#f_nr").value.trim(),kurz=$("#f_kurz").value.trim();
+  const arg=decodeURIComponent(location.hash.split("/")[2]||"");const eigene=arg.startsWith("~")?arg.slice(1):null;
+  const {gleich,aehnlich}=aehnliche(nr,eigene);
+  const link=t=>`<a href="#/t/${esc(t.id)}"><b>${esc(t.nr)}</b></a> <span class="info">${esc(t.kurz)} · ${esc((t.boxen||[]).map(boxLabel).join(", ")||"ohne Box")} · Bestand ${esc(mengeText(t))}</span>`;
+  $("#f_dup").innerHTML=(gleich.length?`<div class="hinweis" style="background:#fdecea;border-color:#f1b0aa"><b style="color:var(--rot)">⚠ Diesen Artikel gibt es schon:</b>${gleich.map(t=>`<div>${link(t)}</div>`).join("")}<div class="info">Antippen, um dort einzubuchen statt doppelt anzulegen.</div></div>`:"")+
+    (aehnlich.length?`<div class="hinweis"><b>Meintest du …?</b>${aehnlich.map(t=>`<div>${link(t)}</div>`).join("")}</div>`:"");
+  const box=FORMBOXEN[0]?boxLabel(FORMBOXEN[0]):"";
+  const el=$("#f_vorschau");const breite=el.clientWidth||300;const sk=Math.min(2.2,breite/(100*3.7795));
+  el.innerHTML=`<div class="vorschauStreifen" style="transform:scale(${sk});height:${12.5*3.7795*sk}px"><div class="strip"><div class="q">${typeof qrcode!=="undefined"?qrSvg(urlTeil("0")):""}</div><div class="rahmen">
+    <div class="z z1">${esc(nr||"Artikelnummer")}</div><div class="z z2">${esc(kurz||"Kurzbeschreibung")}</div><div class="z z3">${esc(box)}</div></div></div></div>`;
+  textEinpassen(el);
+};
+window.teilSpeichern=async function(id){
+  const g=k=>($("#f_"+k)?.value||"").trim();
+  const nr=g("nr");if(!nr)return toast("Bitte die Artikelnummer eingeben.");
+  const boxen=[...FORMBOXEN];
+  const felder={nr,kurz:g("kurz"),detail:g("detail"),verkaeufer:g("verkaeufer"),hersteller:g("hersteller"),kategorie:g("kategorie"),baugroesse:g("baugroesse"),produkte:[...FORMPROD],mair:g("mair"),boxen,notiz:g("notiz")};
+  try{
+    const dup=aehnliche(nr,id).gleich[0];
+    if(dup&&!confirm(`Achtung: ${dup.nr} gibt es schon (in ${(dup.boxen||[]).map(boxLabel).join(", ")||"ohne Box"}). Trotzdem speichern?`))return;
+    if(id){
+      // Bestand an geänderte Boxen anpassen
+      const alt=bestandVon(TEILE[id]);const bx=boxen.length?boxen:[""];const neu={};
+      bx.forEach(b=>neu[b]=(b in alt)?alt[b]:0);
+      const weg=Object.keys(alt).filter(b=>!bx.includes(b)&&alt[b]);
+      for(const b of weg)neu[bx[0]]=(neu[bx[0]]??0)+alt[b];
+      await store.teilAendern(id,{...felder,bestand:neu,menge:summe(neu)});
+      DRUCK.streifen=DRUCK.streifen.filter(s=>s.t!==id||bx.includes(s.b));druckSpeichern();
+      toast(weg.length?`Gespeichert – Bestand aus ${weg.map(boxLabel).join(", ")} nach ${boxLabel(bx[0])||"ohne Box"} übernommen`:"Gespeichert");go("#/t/"+id);return}
+    const neuId=String(Math.max(0,...Object.keys(TEILE).map(Number).filter(n=>!isNaN(n)))+1);
+    const bestand={};(boxen.length?boxen:[""]).forEach(b=>bestand[b]=parseInt(FORMMENGEN[b],10)||0);
+    const t={id:neuId,...felder,bestand,menge:summe(bestand),ca:false,pruefen:false};
+    await store.teilNeu(t);
+    if($("#f_druck")?.checked)druckTeil(neuId);
+    go("#/t/"+neuId);
+  }catch(e){toast("Fehler: "+e.message)}
+};
+window.teilLoeschen=async function(id){
+  if(!confirm(`Teil ${TEILE[id].nr} wirklich löschen?`))return;
+  await store.teilLoeschen(id);toast("Gelöscht");go("#/");
+};
+
+window.druckAnz=function(i,d){const s=DRUCK.streifen[i];s.n=(s.n||1)+d;if(s.n<=0)DRUCK.streifen.splice(i,1);druckSpeichern();render()};
+function ansichtDruck(M){
+  DRUCK.streifen=DRUCK.streifen.filter(s=>TEILE[s.t]);
+  const nb=DRUCK.boxen.length,ns=DRUCK.streifen.reduce((a,s)=>a+(s.n||1),0),nr_=DRUCK.rohre.length;
+  const doppelt=LS.get("inv_box2",false);
+  const html=etikettenHtml();const blaetter=(html.match(/class="blatt"/g)||[]).length;
+  M.innerHTML=`<div class="karte nichtdrucken"><div class="titel">Druckliste</div>
+   <div>${nb} Box-Aufkleber, ${nr_?nr_+" Rohr-Aufkleber, ":""}${ns} Teile-Aufkleber → <b>${blaetter} Etikett${blaetter===1?"":"en"}</b> (100 × 150 mm)</div>
+   <label style="display:block;margin:8px 0"><input type="checkbox" ${doppelt?"checked":""} onchange="LS.set('inv_box2',this.checked);render()"> Jeden Box-Aufkleber 2× drucken</label>
+   <div class="knopfreihe" style="justify-content:flex-start">
+     <button class="k prim" ${blaetter?"":"disabled"} onclick="window.print()">🖨 Drucken</button>
+     <button class="k" onclick="if(confirm('Druckliste leeren?')){DRUCK={boxen:[],streifen:[],rohre:[]};druckSpeichern();render()}">Liste leeren</button>
+   </div>
+   <div class="info">Am PC: Drucker Godex G530 · Papier 100 × 150 mm · Skalierung „Tatsächliche Größe“ / 100 % · Ränder: keine</div>
+   <div class="info">Am Handy: als Drucker <b>„Als PDF speichern“</b> wählen, PDF an den PC mailen und dort so drucken.</div>
+   ${nb?`<div class="abschnitt">Box-Aufkleber</div><div>${DRUCK.boxen.map(b=>`<span class="chip">📦 ${esc(boxLabel(b))} <a onclick="DRUCK.boxen=DRUCK.boxen.filter(x=>x!=='${esc(b)}');druckSpeichern();render()">✕</a></span>`).join("")}</div>`:""}
+   ${nr_?`<div class="abschnitt">Rohr-Aufkleber</div><div>${DRUCK.rohre.map((b,i)=>`<span class="chip">🧻 ${esc(boxLabel(b))} <a onclick="DRUCK.rohre.splice(${i},1);druckSpeichern();render()">✕</a></span>`).join("")}</div>`:""}
+   ${ns?`<div class="abschnitt">Teile-Aufkleber</div>${DRUCK.streifen.map((s,i)=>`<div class="zeile" style="cursor:default">
+     <div class="links"><div class="nr">${esc(TEILE[s.t].nr)} ${s.z?'<span class="chip">nur Zusatz</span>':`<span class="chip">${esc(s.b?boxLabel(s.b):"ohne Box")}</span>${(TEILE[s.t].produkte||[]).length||TEILE[s.t].mair?'<span class="chip">+ Zusatz</span>':""}`}</div><div class="bes">${esc(TEILE[s.t].kurz)}</div></div>
+     <button class="k" style="padding:6px 14px" onclick="druckAnz(${i},-1)">−</button><b style="min-width:34px;text-align:center;font-size:18px">${s.n||1}×</b>
+     <button class="k" style="padding:6px 14px" onclick="druckAnz(${i},1)">+</button></div>`).join("")}`:""}
+   <p class="info">Aufkleber kommen auf die Liste über die Knöpfe 🖨 bei einer Box oder einem Teil.</p></div>`;
+  const d=$("#druck");d.innerHTML=html;d.style.display=blaetter?"block":"none";
+  requestAnimationFrame(()=>textEinpassen(d));
+}
+function ansichtPruefen(M){
+  const l=Object.values(TEILE).filter(t=>t.pruefen||!(t.boxen||[]).length).sort((a,b)=>a.nr.localeCompare(b.nr));
+  M.innerHTML=`<div class="karte"><b>${l.length} Teile zum Prüfen</b><div class="info">Unklare Menge (z. B. „ca.“ oder „unbekannt“) oder kein eindeutiger Lagerort aus der Excel-Übernahme. Im Teil auf „✓ erledigt“ tippen, wenn es stimmt.</div>
+  ${l.map(teilZeile).join("")}</div>`;
+}
+function ansichtVerlauf(M){
+  M.innerHTML=`<div class="karte"><b>Verlauf</b><table class="log"><tr><th>Zeit</th><th>Teil</th><th>Alt</th><th>Neu</th><th></th></tr>
+  ${VERLAUF.slice(0,300).map(v=>`<tr onclick="go('#/t/${esc(v.teil)}')"><td>${new Date(v.zeit).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})}</td><td>${esc(v.nr)}</td><td>${fmt(v.alt)}</td><td><b>${fmt(v.neu)}</b></td><td>${v.box?esc(boxLabel(v.box))+" · ":""}${esc(v.text||"")}</td></tr>`).join("")}</table></div>`;
+}
+function tageSeit(ms){return ms?Math.floor((Date.now()-ms)/86400000):null}
+function banner(){
+  const e=$("#demo");if(!DEMO){e.style.display="none";return}
+  const t=tageSeit(LS.get("inv_sicherung",0));const anz=Object.keys(TEILE).length;
+  e.style.display="block";
+  if(anz&&(t===null||t>=4)){e.style.background="#fdecea";e.style.color="#8a1c14";
+    e.innerHTML=`⚠ ${t===null?"Noch keine Sicherung gemacht":"Letzte Sicherung vor "+t+" Tagen"} – <a href="#" onclick="sicherungExcel();return false" style="color:inherit;font-weight:700">jetzt sichern</a>`}
+  else{e.style.background="";e.style.color="";e.innerHTML=`Lokal-Modus · Daten nur auf diesem Gerät${t!==null?" · letzte Sicherung "+(t===0?"heute":"vor "+t+" Tag"+(t===1?"":"en")):""}`}
+}
+function ansichtMehr(M){
+  const t=tageSeit(LS.get("inv_sicherung",0));const ue=LS.get("inv_uebertragen",0);
+  const neue=Object.values(TEILE).filter(x=>(x.angelegt||0)>ue).length;
+  M.innerHTML=`<div class="karte"><div class="titel">💾 Sicherung</div>
+   <p class="info">Eine Excel-Datei mit allem: Teile (mit Mengen je Box und Labor), Boxen und Verlauf. Per Mail an dich schicken und aufs Netzlaufwerk legen – dann ist sie in der nächtlichen Firmensicherung.
+   Zum Anschauen in Excel ok – zum Wiederherstellen bitte die Datei <b>unverändert</b> lassen.</p>
+   <div class="info">Letzte Sicherung: <b>${t===null?"noch nie":t===0?"heute":"vor "+t+" Tag"+(t===1?"":"en")}</b></div>
+   <div class="knopfreihe" style="justify-content:flex-start">
+     <button class="k prim" onclick="sicherungExcel()">⬇ Sicherung (Excel)</button>
+     <label class="k" style="cursor:pointer">⤒ Wiederherstellen<input type="file" accept=".xlsx,.json" style="display:none" onchange="wiederherstellenDatei(this.files[0]);this.value=''"></label>
+   </div></div>
+   <div class="karte"><div class="titel">⇄ Neue Teile übertragen</div>
+   <p class="info">Teile an einem Gerät (z. B. am PC) neu angelegt? Hier exportieren, Datei per Mail schicken und am anderen Gerät (Lager-Handy) übernehmen. Beim Übernehmen kommen <b>nur neue Teile</b> dazu – vorhandene bleiben unverändert.</p>
+   <div class="knopfreihe" style="justify-content:flex-start">
+     <button class="k" ${neue?"":"disabled"} onclick="uebertragungExport()">⬇ ${neue} neue${neue===1?"s":""} Teil${neue===1?"":"e"} exportieren</button>
+     <label class="k" style="cursor:pointer">⤒ Teile übernehmen<input type="file" accept=".xlsx" style="display:none" onchange="uebernehmenDatei(this.files[0]);this.value=''"></label>
+   </div>
+   <div class="info">„Neu“ = angelegt seit dem letzten Export${ue?" ("+new Date(ue).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})+")":""}.</div></div>
+   <div class="karte"><div class="titel">📄 Liste für Excel</div>
+   <div class="knopfreihe" style="justify-content:flex-start"><button class="k" onclick="exportCsv()">⬇ CSV für Excel</button></div></div>
+   <div class="karte"><b>${DEMO?"Lokal-Modus":"Konto"}</b><p class="info">${DEMO?"Alle Daten liegen nur in diesem Browser auf diesem Gerät.":esc(USER?.email||"")}</p>
+   ${DEMO?`<button class="k rot" onclick="allesLoeschenFragen()">Alle Daten auf diesem Gerät löschen</button>`:`<button class="k" onclick="firebase.auth().signOut()">Abmelden</button>`}</div>`;
+}
+window.allesLoeschenFragen=async function(){
+  if(!confirm("Wirklich ALLE Teile, Boxen und den Verlauf auf diesem Gerät löschen?"))return;
+  if(prompt('Zur Sicherheit bitte LÖSCHEN eintippen:')!=="LÖSCHEN")return toast("Abgebrochen – nichts gelöscht.");
+  await store.allesLoeschen();
+};
+function datumDatei(){const d=new Date(),z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`}
+function downloadBlob(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function teilenOderLaden(name,blob){
+  // Am Handy: Teilen-Menü (z. B. Mail); sonst normaler Download
+  try{const f=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia("(pointer:coarse)").matches){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==="AbortError")throw e}
+  downloadBlob(name,blob);
+}
+const TEIL_SPALTEN=["ID","Artikelnummer","Kurzbeschreibung","Details","Verkäufer","Hersteller","Kategorie","Baugröße","Produkte","Mair-Nr.","Boxen","Bestand gesamt","ca.","davon im Labor","Bestand je Box","Prüfen","Notiz","Angelegt","Technisch (nicht ändern)"];
+function teilZeileExcel(t){
+  const b=bestandVon(t);
+  return [String(t.id),t.nr||"",t.kurz||"",t.detail||"",t.verkaeufer||t.lieferant||"",t.hersteller||"",t.kategorie||"",t.baugroesse||"",(t.produkte||[]).join(", "),t.mair||"",
+    (t.boxen||[]).map(boxLabel).join(" + "),t.menge??"",t.ca?"ca.":"",b[LABOR]||"",
+    Object.entries(b).map(([k,v])=>`${k?boxLabel(k):"ohne Box"}: ${v??"?"}`).join(" | "),t.pruefen?"ja":"",t.notiz||"",
+    t.angelegt?new Date(t.angelegt).toLocaleDateString("de-DE"):"",JSON.stringify({boxen:t.boxen||[],bestand:t.bestand||b,angelegt:t.angelegt||0,produkte:t.produkte||[],teilung:t.teilung||0,banddicke:t.banddicke||0,verwendung:t.verwendung||""})];
+}
+function mappe(typ,teile){
+  const boxen=Object.values(BOXEN).sort((a,b)=>boxSort(a.id,b.id));
+  const sheets=[
+    {name:"Teile",widths:[7,22,34,40,14,20,22,14,14,13,18,10,5,9,30,7,30,11,12],rows:[TEIL_SPALTEN,...teile.sort((a,b)=>a.nr.localeCompare(b.nr,"de",{numeric:true})).map(teilZeileExcel)]},
+    {name:"Boxen",widths:[10,16,40],rows:[["ID","Bezeichnung","Inhalt"],...boxen.map(b=>[b.id,b.label||b.id,b.name||""])]},
+  ];
+  if(typ==="Inventur-Sicherung")sheets.push({name:"Verlauf",widths:[17,8,22,12,8,8,8,45,12,14],rows:[["Zeit","Teil-ID","Artikelnummer","Box","Alt","Neu","Gesamt","Vorgang","Wer","Zeitstempel"],
+    ...VERLAUF.map(v=>[new Date(v.zeit).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}),String(v.teil),v.nr||"",v.box?boxLabel(v.box):"",v.alt??"",v.neu??"",v.ges??"",v.text||"",v.wer||"",v.zeit])]});
+  sheets.push({name:"Info",widths:[16,40],rows:[["Feld","Wert"],["Typ",typ],["Erstellt",new Date().toLocaleString("de-DE")],["Teile",teile.length],["Boxen",boxen.length],["Hinweis","Zum Wiederherstellen diese Datei bitte nicht verändern."]]});
+  return XlsxMini.schreiben(sheets);
+}
+window.sicherungExcel=async function(){
+  try{await teilenOderLaden(`Inventur_Sicherung_${datumDatei()}.xlsx`,mappe("Inventur-Sicherung",Object.values(TEILE)));
+    LS.set("inv_sicherung",Date.now());banner();if(location.hash.startsWith("#/mehr"))render();toast("Sicherung erstellt")}
+  catch(e){if(e.name!=="AbortError")toast("Fehler bei der Sicherung: "+e.message)}
+};
+window.uebertragungExport=async function(){
+  const ue=LS.get("inv_uebertragen",0);const teile=Object.values(TEILE).filter(x=>(x.angelegt||0)>ue);
+  if(!teile.length)return toast("Keine neuen Teile seit dem letzten Export.");
+  try{await teilenOderLaden(`Inventur_neue_Teile_${datumDatei()}.xlsx`,mappe("Inventur-Übertragung",teile));
+    LS.set("inv_uebertragen",Math.max(...teile.map(t=>t.angelegt||0)));render();toast(`${teile.length} Teile exportiert`)}
+  catch(e){if(e.name!=="AbortError")toast("Fehler: "+e.message)}
+};
+async function dateiLesen(f){
+  if(/\.json$/i.test(f.name)){
+    const D=JSON.parse(await f.text());
+    if(D.parts&&D.boxes)return {typ:"Excel-Übernahme",parts:D.parts,boxes:D.boxes};
+    if(D.teile&&D.boxen)return {typ:"Inventur-Sicherung",parts:Object.values(D.teile),boxes:Object.values(D.boxen),verlauf:D.verlauf||[]};
+    throw new Error("Unbekannte Datei");
+  }
+  const m=await XlsxMini.lesen(await f.arrayBuffer());
+  const info={};for(const r of (m.Info||[]).slice(1))if(r[0])info[r[0]]=r[1];
+  if(!/^Inventur-/.test(info.Typ||""))throw new Error("Das ist keine Sicherung aus der Inventur-App.");
+  const kopf=(m.Teile||[[]])[0].map(String);const ix=k=>kopf.indexOf(k);
+  const S=(r,k)=>{const v=r[ix(k)];return v===undefined||v===null?"":String(v)};
+  const parts=[];
+  for(const r of (m.Teile||[]).slice(1)){
+    if(!r||!S(r,"ID"))continue;let tech={};try{tech=JSON.parse(S(r,"Technisch (nicht ändern)")||"{}")}catch(e){}
+    const mg=r[ix("Bestand gesamt")];
+    parts.push({id:S(r,"ID"),nr:S(r,"Artikelnummer"),kurz:S(r,"Kurzbeschreibung"),detail:S(r,"Details"),
+      verkaeufer:ix("Verkäufer")>=0?S(r,"Verkäufer"):S(r,"Lieferant/Hersteller"),hersteller:S(r,"Hersteller"),
+      produkte:tech.produkte||(S(r,"Produkte")?S(r,"Produkte").split(/\s*,\s*/):[]),mair:S(r,"Mair-Nr."),
+      ...(tech.teilung?{teilung:tech.teilung}:{}),...(tech.banddicke?{banddicke:tech.banddicke}:{}),
+      kategorie:S(r,"Kategorie"),baugroesse:S(r,"Baugröße"),...((tech.verwendung||S(r,"Verwendung"))?{verwendung:tech.verwendung||S(r,"Verwendung")}:{}),boxen:tech.boxen||[],bestand:tech.bestand||{},
+      menge:(mg===""||mg===undefined)?null:Number(mg),ca:S(r,"ca.")!=="",pruefen:S(r,"Prüfen")==="ja",notiz:S(r,"Notiz"),...(tech.angelegt?{angelegt:tech.angelegt}:{})});
+  }
+  const boxes=(m.Boxen||[]).slice(1).filter(r=>r&&r[0]).map(r=>({id:String(r[0]),label:String(r[1]??r[0]),name:String(r[2]??"")}));
+  const verlauf=(m.Verlauf||[]).slice(1).filter(r=>r&&r[9]).map(r=>{
+    const boxId=Object.values(BOXEN).concat(boxes).find(b=>b.label===r[3])?.id||"";
+    return {zeit:Number(r[9]),teil:String(r[1]),nr:String(r[2]??""),box:boxId,alt:r[4]===""||r[4]===undefined?null:Number(r[4]),neu:r[5]===""||r[5]===undefined?null:Number(r[5]),ges:r[6]===""||r[6]===undefined?null:Number(r[6]),text:String(r[7]??""),wer:String(r[8]??"")}});
+  return {typ:info.Typ,erstellt:info.Erstellt,parts,boxes,verlauf};
+}
+window.wiederherstellenDatei=async function(f){
+  if(!f)return;let D;try{D=await dateiLesen(f)}catch(e){return toast("Datei nicht lesbar: "+e.message)}
+  if(D.typ==="Inventur-Übertragung")return toast("Das ist eine Übertragungsdatei – bitte „Teile übernehmen“ nehmen.");
+  if(!confirm(`Sicherung${D.erstellt?" vom "+D.erstellt:""} mit ${D.parts.length} Teilen und ${D.boxes.length} Boxen wiederherstellen?\n\nACHTUNG: Alle jetzigen Daten auf diesem Gerät werden dadurch ERSETZT.`))return;
+  try{if(store.wiederherstellen)await store.wiederherstellen(D);else await store.importieren(D);toast("Wiederhergestellt")}catch(e){toast("Fehler: "+e.message)}
+};
+window.uebernehmenDatei=async function(f){
+  if(!f)return;let D;try{D=await dateiLesen(f)}catch(e){return toast("Datei nicht lesbar: "+e.message)}
+  if(!store.uebernehmen)return toast("Im gemeinsamen Speicher nicht nötig – alle Geräte haben denselben Stand.");
+  if(!confirm(`${D.parts.length} Teile aus der Datei übernehmen? Es kommen nur Teile dazu, die hier noch fehlen.`))return;
+  const r=await store.uebernehmen(D);
+  alert(`Fertig: ${r.neu} neue Teile übernommen${r.gleich?`, ${r.gleich} waren schon vorhanden`:""}${r.umnummeriert?`.\n${r.umnummeriert} Teile haben eine neue interne Nummer bekommen, weil die Nummer hier schon belegt war – bitte für diese neue Aufkleber drucken.`:"."}`);
+};
+function download(name,text,type){downloadBlob(name,new Blob([text],{type}))}
+window.exportCsv=function(){
+  const k=["id","nr","kurz","detail","verkaeufer","hersteller","kategorie","baugroesse","produkte","mair","boxen","menge","ca","pruefen","notiz"];
+  const z=[k.join(";")].concat(Object.values(TEILE).map(t=>k.map(x=>{let v=x==="boxen"?(t.boxen||[]).map(boxLabel).join(" + "):x==="produkte"?(t.produkte||[]).join(", "):t[x];return '"'+String(v??"").replace(/"/g,'""')+'"'}).join(";")));
+  download("Inventur_"+datumDatei()+".csv","﻿"+z.join("\r\n"),"text/csv");
+};
+window.importDatei=async function(f){
+  if(!f)return;let D;try{D=await dateiLesen(f)}catch(e){return toast("Datei nicht lesbar: "+e.message)}
+  if(!confirm(`${D.parts.length} Teile und ${D.boxes.length} Boxen importieren?`))return;
+  try{if(D.typ==="Inventur-Sicherung"&&store.wiederherstellen)await store.wiederherstellen(D);else await store.importieren(D);toast("Import fertig")}catch(e){toast("Fehler beim Import: "+e.message)}
+};
+
+// ================= Scanner =================
+let scanner=null;
+window.scanStart=async function(){
+  if(typeof Html5Qrcode==="undefined")return toast("Scanner nicht geladen – Internetverbindung prüfen.");
+  $("#scanbox").style.display="flex";
+  scanner=new Html5Qrcode("scanner");
+  try{await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:240,height:240}},txt=>{scanStop();codeOeffnen(txt)})}
+  catch(e){scanStop();toast("Kamera nicht verfügbar: "+e)}
+};
+window.scanStop=function(){$("#scanbox").style.display="none";if(scanner){scanner.stop().catch(()=>{}).finally(()=>{try{scanner.clear()}catch(e){}scanner=null})}};
+function codeOeffnen(txt){
+  try{const u=new URL(txt);const t=u.searchParams.get("t"),b=u.searchParams.get("b");
+    if(t)return go("#/t/"+encodeURIComponent(t)+(b?"/"+encodeURIComponent(b):""));if(b)return go("#/b/"+encodeURIComponent(b))}catch(e){}
+  $("#suche").value=txt;go("#/");render();
+}
+
+// ================= Start =================
+$("#suche").addEventListener("input",()=>{if(location.hash&&location.hash!=="#/")location.hash="#/";else render()});
+window.addEventListener("hashchange",()=>{ansichtTeil.letzter=null;render();window.scrollTo(0,0)});
+(function(){
+  const p=new URLSearchParams(location.search);const t=p.get("t"),b=p.get("b");
+  if(t||b){history.replaceState(null,"",location.pathname+(t?"#/t/"+encodeURIComponent(t)+(b?"/"+encodeURIComponent(b):""):"#/b/"+encodeURIComponent(b)))}
+  store=DEMO?demoStore:fbStore;
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if(!DEMO&&typeof firebase==="undefined"){$("#main").innerHTML='<div class="karte">Firebase konnte nicht geladen werden – Internetverbindung prüfen.</div>';return}
+  store.init();
+})();
+</script>
+</body>
+</html>
