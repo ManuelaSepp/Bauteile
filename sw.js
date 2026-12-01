@@ -1,5 +1,5 @@
 // Offline-Betrieb: App-Dateien und Bibliotheken zwischenspeichern
-const VERSION = "inventur-v8";
+const VERSION = "inventur-v9";
 const APP = ["./", "index.html", "config.js", "xlsx-mini.js", "manifest.json", "icon-192.png", "icon-512.png"];
 const FREMD = ["cdn.jsdelivr.net", "unpkg.com", "www.gstatic.com"];
 

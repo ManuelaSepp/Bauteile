@@ -806,7 +806,7 @@ function ansichtMehr(M){
    <div class="info">„Neu“ = angelegt seit dem letzten Export${ue?" ("+new Date(ue).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})+")":""}.</div></div>
    <div class="karte"><div class="titel">📄 Liste für Excel</div>
    <div class="knopfreihe" style="justify-content:flex-start"><button class="k" onclick="exportCsv()">⬇ CSV für Excel</button></div></div>
-   <div class="karte"><b>App-Version</b><p class="info">Version 8 · 01.12.2026</p></div>
+   <div class="karte"><b>App-Version</b><p class="info">Version 9 · 01.12.2026</p></div>
    <div class="karte"><b>${DEMO?"Lokal-Modus":"Konto"}</b><p class="info">${DEMO?"Alle Daten liegen nur in diesem Browser auf diesem Gerät.":esc(USER?.email||"")}</p>
    ${DEMO?`<button class="k rot" onclick="allesLoeschenFragen()">Alle Daten auf diesem Gerät löschen</button>`:`<button class="k" onclick="firebase.auth().signOut()">Abmelden</button>`}</div>`;
 }
@@ -922,14 +922,14 @@ async function nativScan(){
     <div style="position:absolute;left:20%;top:20%;width:60%;height:60%;border:3px solid #fff8;border-radius:12px;pointer-events:none"></div></div>
     <div id="scanctl" class="knopfreihe"></div>
     <div style="color:#fff;text-align:center;font-size:14px;padding:4px">Code in den Rahmen halten · ca. 10–15 cm Abstand</div>`;
-  try{scanStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}
-  catch(e){scanStop();return toast("Kamera nicht verfügbar: "+e.message)}
+  try{scanStream=await kameraOeffnen()}catch(e){scanStop();return toast("Kamera nicht verfügbar: "+e.message)}
   const v=$("#scanvid");v.srcObject=scanStream;try{await v.play()}catch(e){}
   scanTrack=scanStream.getVideoTracks()[0];scanCap=scanTrack.getCapabilities?scanTrack.getCapabilities():{};
   try{if((scanCap.focusMode||[]).includes("continuous"))await scanTrack.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
   let ctl="";
   if(scanCap.zoom)ctl+=`<button class="k" onclick="scanZoom()">🔍 Zoom <span id="zst"></span></button>`;
   if(scanCap.torch)ctl+=`<button class="k" onclick="scanLicht()">💡 Licht</button>`;
+  if(KAMERAS.length>1)ctl+=`<button class="k" onclick="kameraWechseln()">🔄 Kamera ${KAMERAS.indexOf(KAMERA_ID)+1}/${KAMERAS.length}</button>`;
   $("#scanctl").innerHTML=ctl;
   if(scanCap.zoom){scanZ=Math.min(2,scanCap.zoom.max||1);scanZoomSet(scanZ)}
   const det=new BarcodeDetector({formats:["qr_code"]});
@@ -938,6 +938,31 @@ async function nativScan(){
     scanLoop=setTimeout(tick,100)};
   tick();
 }
+// Rückkameras: auf Samsung wählt Chrome oft die Weitwinkel-Kamera (ohne Autofokus) – daher Hauptkamera suchen
+let KAMERAS=[],KAMERA_ID=null;
+const vc=id=>({audio:false,video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080}}});
+async function kameraOeffnen(){
+  let st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+  try{
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
+    const hinten=devs.filter(d=>/back|rück|environment|hinten/i.test(d.label));
+    KAMERAS=(hinten.length?hinten:devs).map(d=>d.deviceId);
+    const gemerkt=LS.get("inv_kamera","");
+    const aktuell=st.getVideoTracks()[0].getSettings().deviceId;
+    if(gemerkt&&KAMERAS.includes(gemerkt)){if(gemerkt!==aktuell){st.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia(vc(gemerkt))}}
+    else{ // Hauptkamera = die mit Blitz/Taschenlampe
+      const hatLicht=s_=>{const c=s_.getVideoTracks()[0].getCapabilities?.()||{};return !!c.torch};
+      if(!hatLicht(st))for(const id of KAMERAS){if(id===aktuell)continue;
+        st.getTracks().forEach(t=>t.stop());const s2=await navigator.mediaDevices.getUserMedia(vc(id));
+        if(hatLicht(s2)){st=s2;break}st=s2}
+      if(!hatLicht(st)){st.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia(vc(aktuell))}
+    }
+    KAMERA_ID=st.getVideoTracks()[0].getSettings().deviceId;
+  }catch(e){}
+  return st;
+}
+window.kameraWechseln=async()=>{if(!KAMERAS.length)return;const i=KAMERAS.indexOf(KAMERA_ID);const n=KAMERAS[(i+1)%KAMERAS.length];
+  LS.set("inv_kamera",n);clearTimeout(scanLoop);if(scanStream)scanStream.getTracks().forEach(t=>t.stop());scanStream=null;nativScan()};
 async function scanZoomSet(z){try{await scanTrack.applyConstraints({advanced:[{zoom:z}]});scanZ=z;const e=$("#zst");if(e)e.textContent=(Math.round(z*10)/10+"×").replace(".",",")}catch(e){}}
 window.scanZoom=()=>{const mx=scanCap.zoom?.max||1;const stufen=[1,1.5,2,3].filter(x=>x<=mx);const i=stufen.indexOf(scanZ);scanZoomSet(stufen[(i+1)%stufen.length]||1)};
 window.scanLicht=async()=>{scanLicht_=!scanLicht_;try{await scanTrack.applyConstraints({advanced:[{torch:scanLicht_}]})}catch(e){}};
